@@ -68,7 +68,12 @@ export const SNAPSHOT_MODELS: YoucomModel[] = (snapshot as Omit<YoucomModel, 'ap
   (model) => ({ ...model, api: 'openai-completions', provider: 'youcom', baseUrl: BASE_URL }),
 )
 
-const perMillion = (value: string | undefined) => (value === undefined ? 0 : Number(value) || 0)
+// A price per million tokens from the API, or the snapshot's when the API omits it or sends
+// something unreadable, so a partial pricing object never lists a model as free.
+const price = (value: string | undefined, fallback: number) => {
+  const parsed = value === undefined || value.trim() === '' ? Number.NaN : Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
+}
 
 /**
  * Applies one `/v1/models` entry to its snapshot model: display name, limits, image input, and
@@ -91,10 +96,10 @@ export const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomM
     ...(entry.pricing
       ? {
           cost: {
-            input: perMillion(entry.pricing.input_per_mtok),
-            output: perMillion(entry.pricing.output_per_mtok),
-            cacheRead: perMillion(entry.pricing.cached_input_per_mtok),
-            cacheWrite: perMillion(entry.pricing.cache_write_per_mtok),
+            input: price(entry.pricing.input_per_mtok, base.cost.input),
+            output: price(entry.pricing.output_per_mtok, base.cost.output),
+            cacheRead: price(entry.pricing.cached_input_per_mtok, base.cost.cacheRead),
+            cacheWrite: price(entry.pricing.cache_write_per_mtok, base.cost.cacheWrite),
           },
         }
       : {}),
@@ -206,17 +211,26 @@ export const keyFingerprint = (key: string) => createHash('sha256').update(key).
 /**
  * Whether Pi's model store holds a You.com result for this key that the first-start check can
  * trust: a confirmed model list, or a "no access" result from the last hour. A result saved for
- * another key, or before keys were recorded, is checked again.
+ * another key, or without a key fingerprint, is checked again, so switching keys never reuses
+ * the other key's models or lack of them.
  */
 const hasSavedResult = (key: string) => {
   const saved = (
     readJson('models-store.json') as { youcom?: { models?: unknown; checkedAt?: unknown; etag?: unknown } } | undefined
   )?.youcom
-  if (!Array.isArray(saved?.models)) return false
+  if (!Array.isArray(saved?.models) || saved.etag !== keyFingerprint(key)) return false
   if (saved.models.length > 0) return true
-  if (saved.etag !== keyFingerprint(key)) return false
   const age = typeof saved.checkedAt === 'number' ? Date.now() - saved.checkedAt : -1
   return age >= 0 && age < NO_ACCESS_RECHECK_MS
+}
+
+/**
+ * The You.com API key the way Pi resolves it: a key saved with `/login` in auth.json first, then
+ * `YDC_API_KEY`.
+ */
+const resolveKey = () => {
+  const saved = (readJson('auth.json') as { youcom?: { type?: unknown; key?: unknown } } | undefined)?.youcom
+  return saved?.type === 'api_key' && typeof saved.key === 'string' && saved.key ? saved.key : process.env[API_KEY_ENV]
 }
 
 /** The base URL, honoring a `providers.youcom.baseUrl` override in Pi's models.json. */
@@ -294,9 +308,9 @@ export const youcomProvider = (
 }
 
 /**
- * Builds the provider for registration. On the first run (a key, no saved result, not offline)
- * it checks access before returning, so a key with inference access has models before Pi picks
- * the initial model. A "no access" result for the same key from the last hour counts as saved,
+ * Builds the provider for registration. On the first run (a key from `/login` or `YDC_API_KEY`,
+ * no saved result, not offline) it checks access before returning, so a key with inference access
+ * has models before Pi picks the initial model. A "no access" result for the same key from the last hour counts as saved,
  * so keys without inference access don't pay for the check on every start. Pi awaits async
  * extension factories, and its startup refreshes overlap and supersede each other, so a check
  * started from a refresh can lose that race. A failed check (network error or timeout) saves
@@ -307,7 +321,7 @@ export const youcomProvider = (
  * @public
  */
 export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
-  const key = process.env[API_KEY_ENV]
+  const key = resolveKey()
   if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youcomProvider()
   // Never block or fail startup: on a network error the background network refresh retries.
   const initialModels = await fetchYoucomModels(

@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { ompMcpJson } from '../scripts/build.ts'
 
 type McpServerConfig = Record<string, unknown>
@@ -39,6 +42,26 @@ const createPiMock = () => {
 }
 
 const originalApiKey = process.env.YDC_API_KEY
+const originalEnv = { offline: process.env.PI_OFFLINE, agentDir: process.env.PI_CODING_AGENT_DIR }
+
+// Loading the extension runs the provider's first-start access check. Offline mode and an empty
+// agent directory keep these registration tests off the network (CI sets a real YDC_API_KEY) and
+// away from the developer's own Pi config; provider.spec.ts covers the check itself.
+beforeAll(() => {
+  process.env.PI_OFFLINE = '1'
+  process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), 'yc-pi-main-'))
+})
+
+afterAll(() => {
+  rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
+  for (const [name, value] of [
+    ['PI_OFFLINE', originalEnv.offline],
+    ['PI_CODING_AGENT_DIR', originalEnv.agentDir],
+  ] as const) {
+    if (value === undefined) delete process.env[name]
+    else process.env[name] = value
+  }
+})
 
 afterEach(() => {
   if (originalApiKey === undefined) delete process.env.YDC_API_KEY

@@ -39,7 +39,8 @@ pi install npm:@youdotcom-oss/pi
 You.com models need Inference Router access on your account: purchased API
 credits, or inference enabled by your account manager. See the
 [models and pricing](https://you.com/product/inference-router/models). With
-`YDC_API_KEY` set, pick a model with `/model` or on the command line:
+`YDC_API_KEY` set, or your key saved with `/login` (Sign in with an API key,
+then You.com), pick a model with `/model` or on the command line:
 
 ```sh
 pi --model youcom/kimi-k3.1-pro

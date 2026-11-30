@@ -91,19 +91,25 @@ const refreshContext = (options: {
   }
 }
 
-const savedEnv = { key: process.env.YDC_API_KEY, offline: process.env.PI_OFFLINE }
+const ENV_NAMES = ['YDC_API_KEY', 'PI_OFFLINE', 'PI_CODING_AGENT_DIR'] as const
+const savedEnv = Object.fromEntries(ENV_NAMES.map((name) => [name, process.env[name]]))
 
+// Every test starts with no key, online, and an empty agent directory, so none reads the
+// developer's own Pi config or depends on the shell it runs in.
 beforeEach(() => {
   delete process.env.YDC_API_KEY
   delete process.env.PI_OFFLINE
+  process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), 'yc-pi-'))
 })
 
 afterEach(() => {
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
-  if (savedEnv.key === undefined) delete process.env.YDC_API_KEY
-  else process.env.YDC_API_KEY = savedEnv.key
-  if (savedEnv.offline === undefined) delete process.env.PI_OFFLINE
-  else process.env.PI_OFFLINE = savedEnv.offline
+  rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
+  for (const name of ENV_NAMES) {
+    const value = savedEnv[name]
+    if (value === undefined) delete process.env[name]
+    else process.env[name] = value
+  }
 })
 
 describe('SNAPSHOT_MODELS', () => {
@@ -160,6 +166,21 @@ describe('toYoucomModel', () => {
     const base = SNAPSHOT_MODELS[0]
     if (!base) throw new Error('empty snapshot')
     expect(toYoucomModel({ id: base.id }, base)).toEqual(base)
+  })
+
+  test('keeps the snapshot price for any price the API omits or sends unreadable', () => {
+    const base = SNAPSHOT_MODELS[0]
+    if (!base) throw new Error('empty snapshot')
+    const model = toYoucomModel(
+      { id: base.id, pricing: { input_per_mtok: '9.5', output_per_mtok: 'n/a', cached_input_per_mtok: '0' } },
+      base,
+    )
+    expect(model.cost).toEqual({
+      input: 9.5,
+      output: base.cost.output,
+      cacheRead: 0,
+      cacheWrite: base.cost.cacheWrite,
+    })
   })
 })
 
@@ -234,20 +255,14 @@ describe('keys without inference access', () => {
     async (_label, status, message, type, code) => {
       stubFetch(gatewayDenial(status, message, type, code))
       process.env.YDC_API_KEY = 'ydc-search-only'
-      process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), 'yc-pi-'))
-      try {
-        const provider = await loadYoucomProvider()
-        expect(provider.getModels()).toEqual([])
+      const provider = await loadYoucomProvider()
+      expect(provider.getModels()).toEqual([])
 
-        // The first cache-only refresh saves the empty result, so the next start skips the check.
-        const { context, publications } = refreshContext({ allowNetwork: false })
-        await provider.refreshModels?.(context)
-        expect(provider.getModels()).toEqual([])
-        expect(publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
-      } finally {
-        rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
-        delete process.env.PI_CODING_AGENT_DIR
-      }
+      // The first cache-only refresh saves the empty result, so the next start skips the check.
+      const { context, publications } = refreshContext({ allowNetwork: false })
+      await provider.refreshModels?.(context)
+      expect(provider.getModels()).toEqual([])
+      expect(publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
     },
   )
 
@@ -408,15 +423,6 @@ describe('loadYoucomProvider (first run)', () => {
   const writeAgentFile = (name: string, value: unknown) =>
     writeFileSync(join(process.env.PI_CODING_AGENT_DIR ?? '', name), JSON.stringify(value))
 
-  beforeEach(() => {
-    process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), 'yc-pi-'))
-  })
-
-  afterEach(() => {
-    rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
-    delete process.env.PI_CODING_AGENT_DIR
-  })
-
   test('checks access before registration, so models exist when Pi picks the initial model', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
@@ -426,6 +432,26 @@ describe('loadYoucomProvider (first run)', () => {
     expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3'])
     expect(fetch.mock.calls[0]?.[0]).toBe('https://api.you.com/v1/models')
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-env')
+  })
+
+  test('uses a key saved with /login when YDC_API_KEY is not set', async () => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: 'ydc-logged-in' } })
+
+    const provider = await loadYoucomProvider()
+
+    expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3'])
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-logged-in')
+  })
+
+  test('prefers a key saved with /login over YDC_API_KEY, as Pi does', async () => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    process.env.YDC_API_KEY = 'ydc-env'
+    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: 'ydc-logged-in' } })
+
+    await loadYoucomProvider()
+
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-logged-in')
   })
 
   test("uses a base URL override from Pi's models.json", async () => {
@@ -456,6 +482,7 @@ describe('loadYoucomProvider (first run)', () => {
     process.env.YDC_API_KEY = 'ydc-env'
     // A directory under the home directory, so it can be named with a leading ~.
     const dir = mkdtempSync(join(homedir(), '.yc-pi-test-'))
+    const tempDir = process.env.PI_CODING_AGENT_DIR
     try {
       writeFileSync(
         join(dir, 'models.json'),
@@ -466,6 +493,7 @@ describe('loadYoucomProvider (first run)', () => {
       await loadYoucomProvider()
     } finally {
       rmSync(dir, { recursive: true, force: true })
+      process.env.PI_CODING_AGENT_DIR = tempDir
     }
 
     expect(fetch.mock.calls[0]?.[0]).toBe('https://proxy.example/v1/models')
@@ -488,7 +516,11 @@ describe('loadYoucomProvider (first run)', () => {
   test.each([
     ['no key', {}, undefined],
     ['PI_OFFLINE', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '1' }, undefined],
-    ['a saved list', { YDC_API_KEY: 'ydc-env' }, { youcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0 } }],
+    [
+      'a saved list for the same key',
+      { YDC_API_KEY: 'ydc-env' },
+      { youcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0, etag: keyFingerprint('ydc-env') } },
+    ],
     [
       'a recent no-access check for the same key',
       { YDC_API_KEY: 'ydc-env' },
@@ -531,6 +563,11 @@ describe('loadYoucomProvider (first run)', () => {
       { youcom: { models: [], checkedAt: Date.now() - 60_000, etag: keyFingerprint('ydc-old-search-only') } },
     ],
     ['a recent no-access check saved before keys were recorded', { youcom: { models: [], checkedAt: Date.now() } }],
+    ['a saved list from before keys were recorded', { youcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0 } }],
+    [
+      'a saved list for a different key',
+      { youcom: { models: [{ id: 'kimi-k3' }], checkedAt: Date.now(), etag: keyFingerprint('ydc-old-inference') } },
+    ],
   ])('checks again with %s', async (_label, store) => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
