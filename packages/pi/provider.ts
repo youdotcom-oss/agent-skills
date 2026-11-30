@@ -1,6 +1,7 @@
 // Pi resolves only a fixed set of pi-ai specifiers for extensions (root, /compat, /models,
 // /oauth, /providers/all). /compat re-exports the lazy API wrappers; /api/* does not resolve.
 
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -192,14 +193,28 @@ const readJson = (file: string): unknown => {
 }
 
 /**
- * Whether Pi's model store holds a You.com result the first-start check can trust: a confirmed
- * model list, or a "no access" result from the last hour.
+ * A short one-way fingerprint of an API key, saved with each result so a result is only reused
+ * for the key it was checked with. The key itself is never written.
+ *
+ * @param key - the You.com API key.
+ * @returns a 16-character hex fingerprint.
+ *
+ * @public
  */
-const hasSavedResult = () => {
-  const saved = (readJson('models-store.json') as { youcom?: { models?: unknown; checkedAt?: unknown } } | undefined)
-    ?.youcom
+export const keyFingerprint = (key: string) => createHash('sha256').update(key).digest('hex').slice(0, 16)
+
+/**
+ * Whether Pi's model store holds a You.com result for this key that the first-start check can
+ * trust: a confirmed model list, or a "no access" result from the last hour. A result saved for
+ * another key, or before keys were recorded, is checked again.
+ */
+const hasSavedResult = (key: string) => {
+  const saved = (
+    readJson('models-store.json') as { youcom?: { models?: unknown; checkedAt?: unknown; etag?: unknown } } | undefined
+  )?.youcom
   if (!Array.isArray(saved?.models)) return false
   if (saved.models.length > 0) return true
+  if (saved.etag !== keyFingerprint(key)) return false
   const age = typeof saved.checkedAt === 'number' ? Date.now() - saved.checkedAt : -1
   return age >= 0 && age < NO_ACCESS_RECHECK_MS
 }
@@ -226,18 +241,21 @@ const configuredBaseUrl = () => {
  *
  * @public
  */
-export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}): Provider<'openai-completions'> => {
+export const youcomProvider = (
+  options: { initialModels?: YoucomModel[]; initialKey?: string } = {},
+): Provider<'openai-completions'> => {
   let models: YoucomModel[] = options.initialModels ?? []
   // The load-time check result, saved by the next refresh. Cleared only once Pi accepts the save
   // (a superseded refresh is rejected), so a later refresh never writes it over a newer result.
   let unsaved = options.initialModels
   const streams = withYoucomClientInfo(openAICompletionsApi())
 
-  // An empty list is saved too: it records "no inference access" with its time, so the next
-  // start can skip the blocking check (see hasSavedResult).
-  const publish = (context: RefreshModelsContext, fetched: YoucomModel[]) =>
+  // An empty list is saved too: it records "no inference access" with its time and key, so the
+  // next start with that key can skip the blocking check (see hasSavedResult). The key's
+  // fingerprint goes in etag, the store's opaque string field.
+  const publish = (context: RefreshModelsContext, fetched: YoucomModel[], key: string | undefined) =>
     context.publish({
-      persist: { models: fetched, checkedAt: Date.now() },
+      persist: { models: fetched, checkedAt: Date.now(), ...(key ? { etag: keyFingerprint(key) } : {}) },
       update: () => {
         models = fetched
       },
@@ -253,7 +271,7 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
       const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === 'youcom')
       if (unsaved) {
         // The load-time check ran because no result, or only an expired one, was saved.
-        if (!(await publish(context, unsaved))) return
+        if (!(await publish(context, unsaved, options.initialKey))) return
         unsaved = undefined
       } else if (stored) {
         const restored = await context.publish({
@@ -267,7 +285,7 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
       if (context.allowNetwork) {
         const key = credentialKey(context)
         if (!key || context.signal.aborted) return
-        await publish(context, await fetchYoucomModels(key, baseUrl, context.signal))
+        await publish(context, await fetchYoucomModels(key, baseUrl, context.signal), key)
       }
     },
     stream: (model, context, options) => streams.stream(model, context, options),
@@ -278,8 +296,8 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
 /**
  * Builds the provider for registration. On the first run (a key, no saved result, not offline)
  * it checks access before returning, so a key with inference access has models before Pi picks
- * the initial model. A "no access" result from the last hour counts as saved, so keys without
- * inference access don't pay for the check on every start. Pi awaits async extension factories,
+ * the initial model. A "no access" result for the same key from the last hour counts as saved,
+ * so keys without inference access don't pay for the check on every start. Pi awaits async extension factories,
  * and its startup refreshes overlap and supersede each other, so a check started from a refresh
  * can lose that race. A failed check (network error or timeout) saves nothing.
  *
@@ -289,7 +307,7 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
  */
 export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
   const key = process.env[API_KEY_ENV]
-  if (!key || process.env.PI_OFFLINE || hasSavedResult()) return youcomProvider()
+  if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youcomProvider()
   // Never block or fail startup: on a network error the background network refresh retries.
   const initialModels = await fetchYoucomModels(
     key,
@@ -297,5 +315,5 @@ export const loadYoucomProvider = async (): Promise<Provider<'openai-completions
     new AbortController().signal,
     FIRST_RUN_TIMEOUT_MS,
   ).catch(() => undefined)
-  return youcomProvider({ initialModels })
+  return youcomProvider({ initialModels, initialKey: key })
 }

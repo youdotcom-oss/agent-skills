@@ -8,7 +8,14 @@ import {
   normalizeContext,
   type RefreshModelsContext,
 } from '@earendil-works/pi-ai/compat'
-import { fetchYoucomModels, loadYoucomProvider, SNAPSHOT_MODELS, toYoucomModel, youcomProvider } from '../provider.ts'
+import {
+  fetchYoucomModels,
+  keyFingerprint,
+  loadYoucomProvider,
+  SNAPSHOT_MODELS,
+  toYoucomModel,
+  youcomProvider,
+} from '../provider.ts'
 
 const BASE_URL = 'https://api.you.com/v1'
 const signal = () => new AbortController().signal
@@ -313,6 +320,19 @@ describe('model list lifecycle', () => {
     expect(publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
   })
 
+  test('a network refresh saves which key it checked, as a fingerprint and never the key itself', async () => {
+    stubFetch(denied(402))
+    const provider = youcomProvider()
+    const { context, publications } = refreshContext({ allowNetwork: true, key: 'ydc-secret-key-value' })
+
+    await provider.refreshModels?.(context)
+
+    const saved = publications.at(-1)?.persist
+    expect(saved).toMatchObject({ models: [], etag: keyFingerprint('ydc-secret-key-value') })
+    expect(JSON.stringify(saved)).not.toContain('ydc-secret-key-value')
+    expect(keyFingerprint('ydc-secret-key-value')).not.toBe(keyFingerprint('ydc-other-key'))
+  })
+
   test('a network error saves nothing, so the next start checks again', async () => {
     spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     const provider = youcomProvider()
@@ -470,9 +490,9 @@ describe('loadYoucomProvider (first run)', () => {
     ['PI_OFFLINE', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '1' }, undefined],
     ['a saved list', { YDC_API_KEY: 'ydc-env' }, { youcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0 } }],
     [
-      'a recent no-access check',
+      'a recent no-access check for the same key',
       { YDC_API_KEY: 'ydc-env' },
-      { youcom: { models: [], checkedAt: Date.now() - 30 * 60 * 1000 } },
+      { youcom: { models: [], checkedAt: Date.now() - 30 * 60 * 1000, etag: keyFingerprint('ydc-env') } },
     ],
   ])('makes no network call with %s', async (_label, env, store) => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
@@ -498,7 +518,7 @@ describe('loadYoucomProvider (first run)', () => {
     await provider.refreshModels?.(context)
 
     const saved = publications.at(-1)?.persist
-    expect(saved).toMatchObject({ models: [] })
+    expect(saved).toMatchObject({ models: [], etag: keyFingerprint('ydc-env') })
     expect((saved as { checkedAt: number }).checkedAt).toBeGreaterThan(expired.checkedAt)
   })
 
@@ -506,6 +526,11 @@ describe('loadYoucomProvider (first run)', () => {
     ['a no-access check older than an hour', { youcom: { models: [], checkedAt: Date.now() - 61 * 60 * 1000 } }],
     ['a no-access check from the future (clock change)', { youcom: { models: [], checkedAt: Date.now() + 60_000 } }],
     ['an empty entry with no timestamp', { youcom: { models: [] } }],
+    [
+      'a recent no-access check for a different key',
+      { youcom: { models: [], checkedAt: Date.now() - 60_000, etag: keyFingerprint('ydc-old-search-only') } },
+    ],
+    ['a recent no-access check saved before keys were recorded', { youcom: { models: [], checkedAt: Date.now() } }],
   ])('checks again with %s', async (_label, store) => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
