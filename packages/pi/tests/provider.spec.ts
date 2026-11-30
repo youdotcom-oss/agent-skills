@@ -62,6 +62,26 @@ afterEach(() => {
   else process.env.PI_OFFLINE = savedEnv.offline
 })
 
+describe('SNAPSHOT_MODELS', () => {
+  test('every model has a unique id, priced cost, and output within its context', () => {
+    const ids = SNAPSHOT_MODELS.map((model) => model.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const model of SNAPSHOT_MODELS) {
+      expect(model.cost.input).toBeGreaterThan(0)
+      expect(model.cost.output).toBeGreaterThan(0)
+      expect(model.maxTokens).toBeLessThanOrEqual(model.contextWindow)
+    }
+  })
+
+  test('off is set explicitly wherever levels are mapped', () => {
+    // Pi offers an unmapped off level and sends no reasoning_effort for it, which leaves
+    // reasoning on. off is "none" only where the API verified it disables reasoning.
+    for (const model of SNAPSHOT_MODELS) {
+      if (model.thinkingLevelMap) expect(Object.hasOwn(model.thinkingLevelMap, 'off')).toBe(true)
+    }
+  })
+})
+
 describe('toYoucomModel', () => {
   test('takes name, limits, image input, and prices from the API', () => {
     const base = SNAPSHOT_MODELS.find((model) => model.id === 'kimi-k3')

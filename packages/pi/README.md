@@ -36,21 +36,24 @@ pi install npm:@youdotcom-oss/pi
 
 ## Inference
 
-Inference needs purchased API credits on your You.com account. With
+You.com models need Inference Router access on your account: purchased API
+credits, or inference enabled by your account manager. See the
+[models and pricing](https://you.com/product/inference-router/models). With
 `YDC_API_KEY` set, pick a model with `/model` or on the command line:
 
 ```sh
-pi --model youcom/kimi-k3
+pi --model youcom/kimi-k3.1-pro
 pi --list-models youcom
 ```
 
 You.com models appear only after `GET /v1/models` confirms your key may use
 them. A key without inference access lists no You.com models, so Pi never
-selects one by default. The provider checks on the first start, and again each
-time Pi refreshes model catalogs (interactive startup and opening `/model`),
-so models appear on the next start after you add credits. The confirmed list,
-with context size, max output, and prices, is saved for offline and print-mode
-starts.
+selects one by default and your current model stays selected. The provider
+checks on the first start, and again each time Pi refreshes model catalogs
+(interactive startup and opening `/model`), so models appear on the next
+interactive start after you add credits and disappear when access ends. The
+confirmed list, with context size, max output, and prices, is saved for
+offline and print-mode starts, which don't check again.
 
 Inference requests send `X-Client-Info: harness; client=pi` so You.com can
 attribute Pi traffic. A request that already sets `X-Client-Info` keeps its
