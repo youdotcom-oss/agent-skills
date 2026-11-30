@@ -23,8 +23,13 @@ const MODELS_TIMEOUT_MS = 15_000
 // MINIMAL: a slower gateway gets no models on the first start until the background refresh
 // lands; raise the cap or show a startup notice if first-start reports show up.
 const FIRST_RUN_TIMEOUT_MS = 5_000
+// How long a saved "no inference access" result skips the blocking startup check. Interactive
+// starts and opening /model still check in the background, so a key that gains access within
+// the window lists models right away; Pi only picks one as the default from the next start.
+const NO_ACCESS_RECHECK_MS = 60 * 60 * 1000
 const CLIENT_INFO_HEADER = 'X-Client-Info'
-// You.com attributes API traffic by the leading source token of this header.
+// Same grammar as the You.com MCP server and SDKs (source token first). The inference gateway
+// does not record this header yet; Pi's own User-Agent (pi/<version>) is recorded today.
 const CLIENT_INFO = 'harness; client=pi'
 
 type YoucomModel = Model<'openai-completions'>
@@ -49,11 +54,11 @@ export type YoucomApiModel = {
 }
 
 /**
- * Snapshot of `GET /v1/models` at release time. Never listed on its own: it supplies reasoning,
- * thinking levels, and request compatibility, which the API response does not carry, and serves
- * as the list when the endpoint is missing (404).
+ * The public Inference Router lineup at release time. Never listed on its own: it supplies
+ * reasoning, thinking levels, and request compatibility, which `GET /v1/models` does not carry,
+ * and serves as the list when the endpoint is missing (404). Only models in it are listed.
  *
- * MINIMAL: hand-maintained; new API models get text-only defaults until it is updated. Add a
+ * MINIMAL: hand-maintained; a model added to the API stays hidden until it is added here. Add a
  * sync script (needs a key, since `/v1/models` is authenticated) if model churn makes this stale.
  *
  * @public
@@ -65,33 +70,22 @@ export const SNAPSHOT_MODELS: YoucomModel[] = (snapshot as Omit<YoucomModel, 'ap
 const perMillion = (value: string | undefined) => (value === undefined ? 0 : Number(value) || 0)
 
 /**
- * Applies one `/v1/models` entry to a model: display name, limits, image input, and prices.
- * A missing field keeps the existing value. Unknown ids start from text-only defaults.
+ * Applies one `/v1/models` entry to its snapshot model: display name, limits, image input, and
+ * prices. A missing field keeps the snapshot value.
  *
  * @param entry - one entry of the `/v1/models` response.
- * @param base - the snapshot model with the same id, if any; supplies the fields the API omits.
+ * @param base - the snapshot model with the same id; supplies the fields the API omits.
  * @returns the model to list.
  *
  * @public
  */
-export const toYoucomModel = (entry: YoucomApiModel, base?: YoucomModel): YoucomModel => {
+export const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomModel => {
   const input = entry.capabilities?.input
   return {
-    ...(base ?? {
-      id: entry.id,
-      name: entry.id,
-      api: 'openai-completions',
-      provider: 'youcom',
-      baseUrl: BASE_URL,
-      reasoning: false,
-      input: ['text'],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: 128_000,
-      maxTokens: 16_384,
-    }),
-    name: entry.display_name || base?.name || entry.id,
-    contextWindow: entry.max_input_tokens || base?.contextWindow || 128_000,
-    maxTokens: entry.max_tokens || base?.maxTokens || 16_384,
+    ...base,
+    name: entry.display_name || base.name,
+    contextWindow: entry.max_input_tokens || base.contextWindow,
+    maxTokens: entry.max_tokens || base.maxTokens,
     ...(input ? { input: input.includes('image') ? ['text', 'image'] : ['text'] } : {}),
     ...(entry.pricing
       ? {
@@ -107,7 +101,8 @@ export const toYoucomModel = (entry: YoucomApiModel, base?: YoucomModel): Youcom
 }
 
 /**
- * The models a key may use, with limits and prices from `GET /v1/models`.
+ * The models a key may use, with limits and prices from `GET /v1/models`. Only models in the
+ * snapshot are listed; others (internal or newly launched) stay hidden until the snapshot adds them.
  *
  * - A key without inference access (401 invalid, 402 no purchased credit, 403 not enabled)
  *   gets an empty list, so Pi neither lists nor auto-selects You.com models for it.
@@ -144,12 +139,11 @@ export const fetchYoucomModels = async (
     throw new Error('Invalid You.com model list response')
   }
   const known = new Map(SNAPSHOT_MODELS.map((model) => [model.id, model]))
-  return (body.data as unknown[])
-    .filter(
-      (entry): entry is YoucomApiModel =>
-        typeof entry === 'object' && entry !== null && 'id' in entry && typeof entry.id === 'string',
-    )
-    .map((entry) => atBaseUrl(toYoucomModel(entry, known.get(entry.id))))
+  return (body.data as unknown[]).flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null || !('id' in entry) || typeof entry.id !== 'string') return []
+    const base = known.get(entry.id)
+    return base ? [atBaseUrl(toYoucomModel(entry as YoucomApiModel, base))] : []
+  })
 }
 
 const hasHeader = (headers: StreamOptions['headers'], name: string) =>
@@ -197,9 +191,18 @@ const readJson = (file: string): unknown => {
   }
 }
 
-/** Whether Pi's model store already holds a confirmed You.com list. */
-const hasSavedModels = () =>
-  ((readJson('models-store.json') as { youcom?: { models?: unknown[] } } | undefined)?.youcom?.models?.length ?? 0) > 0
+/**
+ * Whether Pi's model store holds a You.com result the first-start check can trust: a confirmed
+ * model list, or a "no access" result from the last hour.
+ */
+const hasSavedResult = () => {
+  const saved = (readJson('models-store.json') as { youcom?: { models?: unknown; checkedAt?: unknown } } | undefined)
+    ?.youcom
+  if (!Array.isArray(saved?.models)) return false
+  if (saved.models.length > 0) return true
+  const age = typeof saved.checkedAt === 'number' ? Date.now() - saved.checkedAt : -1
+  return age >= 0 && age < NO_ACCESS_RECHECK_MS
+}
 
 /** The base URL, honoring a `providers.youcom.baseUrl` override in Pi's models.json. */
 const configuredBaseUrl = () => {
@@ -214,7 +217,8 @@ const configuredBaseUrl = () => {
  *
  * Lists only models the key has been confirmed to use. Pi refreshes catalogs at interactive
  * startup and when `/model` opens, so a key that gains inference access picks up models on the
- * next start. The confirmed list is saved for offline and print-mode starts.
+ * next interactive start. The result, an empty list included, is saved for offline and
+ * print-mode starts.
  *
  * @param options - `initialModels` seeds the list before the first refresh; see
  *   {@link loadYoucomProvider}.
@@ -226,10 +230,11 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
   let models: YoucomModel[] = options.initialModels ?? []
   const streams = withYoucomClientInfo(openAICompletionsApi())
 
+  // An empty list is saved too: it records "no inference access" with its time, so the next
+  // start can skip the blocking check (see hasSavedResult).
   const publish = async (context: RefreshModelsContext, fetched: YoucomModel[]) => {
-    // An empty list is not saved, so the next start checks again instead of restoring "no access".
     await context.publish({
-      ...(fetched.length > 0 ? { persist: { models: fetched, checkedAt: Date.now() } } : { persist: null }),
+      persist: { models: fetched, checkedAt: Date.now() },
       update: () => {
         models = fetched
       },
@@ -244,7 +249,7 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
     getModels: () => models,
     refreshModels: async (context) => {
       const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === 'youcom')
-      if (stored?.length) {
+      if (stored) {
         const restored = await context.publish({
           update: () => {
             models = stored
@@ -259,8 +264,9 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
         await publish(context, await fetchYoucomModels(key, baseUrl, context.signal))
         return
       }
-      // First run: save the list seeded at load, so later starts restore it without a check.
-      if (!stored?.length && models.length > 0) await publish(context, models)
+      // First run: save the result of the check made at load, so later starts restore it
+      // without checking again. No result (no key, offline, or a failed check) saves nothing.
+      if (!context.stored && options.initialModels) await publish(context, options.initialModels)
     },
     stream: (model, context, options) => streams.stream(model, context, options),
     streamSimple: (model, context, options) => streams.streamSimple(model, context, options),
@@ -268,9 +274,10 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
 }
 
 /**
- * Builds the provider for registration. On the first run (a key, no saved list, not offline)
+ * Builds the provider for registration. On the first run (a key, no saved result, not offline)
  * it checks access before returning, so a key with inference access has models before Pi picks
- * the initial model. Pi awaits async extension factories, and its startup refreshes overlap
+ * the initial model. A "no access" result from the last hour counts as saved, so keys without
+ * inference access don't pay for the check on every start. Pi awaits async extension factories, and its startup refreshes overlap
  * and supersede each other, so a check started from a refresh can lose that race.
  *
  * @returns the provider to pass to `pi.registerProvider()`.
@@ -279,7 +286,7 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
  */
 export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
   const key = process.env[API_KEY_ENV]
-  if (!key || process.env.PI_OFFLINE || hasSavedModels()) return youcomProvider()
+  if (!key || process.env.PI_OFFLINE || hasSavedResult()) return youcomProvider()
   // Never block or fail startup: on a network error the background network refresh retries.
   const initialModels = await fetchYoucomModels(
     key,

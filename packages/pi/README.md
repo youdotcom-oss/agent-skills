@@ -46,18 +46,21 @@ pi --model youcom/kimi-k3.1-pro
 pi --list-models youcom
 ```
 
-You.com models appear only after `GET /v1/models` confirms your key may use
-them. A key without inference access lists no You.com models, so Pi never
-selects one by default and your current model stays selected. The provider
-checks on the first start, and again each time Pi refreshes model catalogs
-(interactive startup and opening `/model`), so models appear on the next
-interactive start after you add credits and disappear when access ends. The
-confirmed list, with context size, max output, and prices, is saved for
-offline and print-mode starts, which don't check again.
+The package lists the models on that page. You.com models appear only after
+`GET /v1/models` confirms your key may use them. A key without inference access
+lists no You.com models, so Pi never selects one by default and your current
+model stays selected.
 
-Inference requests send `X-Client-Info: harness; client=pi` so You.com can
-attribute Pi traffic. A request that already sets `X-Client-Info` keeps its
-own value.
+The provider checks on the first start, and again each time Pi refreshes model
+catalogs (interactive startup and opening `/model`), so models appear after
+you add credits and disappear when access ends. The result, including your
+models' context size, max output, and prices, is saved for offline and
+print-mode starts, which don't check again. For a key without inference
+access, startup skips its blocking check for an hour so it doesn't slow Pi
+down; the background check still runs.
+
+Inference requests send `X-Client-Info: harness; client=pi`. A request that
+already sets `X-Client-Info` keeps its own value.
 
 To route through a proxy, set the base URL in Pi's `models.json`:
 

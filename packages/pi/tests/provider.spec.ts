@@ -122,6 +122,7 @@ describe('SNAPSHOT_MODELS', () => {
 describe('toYoucomModel', () => {
   test('takes name, limits, image input, and prices from the API', () => {
     const base = SNAPSHOT_MODELS.find((model) => model.id === 'kimi-k3')
+    if (!base) throw new Error('kimi-k3 missing from the snapshot')
     const model = toYoucomModel(
       {
         id: 'kimi-k3',
@@ -144,7 +145,7 @@ describe('toYoucomModel', () => {
       maxTokens: 64_000,
       input: ['text'],
       cost: { input: 2.85, output: 14.25, cacheRead: 0.285, cacheWrite: 2.85 },
-      reasoning: base?.reasoning,
+      reasoning: base.reasoning,
     })
   })
 
@@ -153,27 +154,32 @@ describe('toYoucomModel', () => {
     if (!base) throw new Error('empty snapshot')
     expect(toYoucomModel({ id: base.id }, base)).toEqual(base)
   })
-
-  test('starts unknown models from text-only defaults', () => {
-    expect(toYoucomModel({ id: 'new-model', max_input_tokens: 200_000 })).toMatchObject({
-      id: 'new-model',
-      name: 'new-model',
-      reasoning: false,
-      input: ['text'],
-      contextWindow: 200_000,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    })
-  })
 })
 
 describe('fetchYoucomModels', () => {
   test("lists the key's models from the configured base URL", async () => {
-    const fetch = stubFetch(modelsResponse(['kimi-k3', 'new-model']))
+    const fetch = stubFetch(modelsResponse(['kimi-k3', 'glm-5.3']))
 
     const models = await fetchYoucomModels('ydc-test', 'https://proxy.example/v1/', signal())
 
     expect(fetch.mock.calls[0]?.[0]).toBe('https://proxy.example/v1/models')
-    expect(models.map((model) => model.id)).toEqual(['kimi-k3', 'new-model'])
+    expect(models.map((model) => model.id)).toEqual(['kimi-k3', 'glm-5.3'])
+  })
+
+  test('lists only models the package knows, so unreleased and internal models stay hidden', async () => {
+    // Internal keys see models outside the public lineup. Without snapshot metadata they would
+    // list at $0 with no reasoning settings, so they are left out until the snapshot adds them.
+    stubFetch(modelsResponse(['kimi-k3', 'claude-opus-5-5', 'deepseek-v4.1-flash-1017', 'glm-5.3']))
+
+    const models = await fetchYoucomModels('ydc-test', BASE_URL, signal())
+
+    expect(models.map((model) => model.id)).toEqual(['kimi-k3', 'glm-5.3'])
+  })
+
+  test('a key whose models are all unknown lists none', async () => {
+    stubFetch(modelsResponse(['claude-opus-5-5']))
+
+    expect(await fetchYoucomModels('ydc-test', BASE_URL, signal())).toEqual([])
   })
 
   test.each([401, 402, 403])('returns no models when the key has no inference access (%i)', async (status) => {
@@ -189,7 +195,7 @@ describe('fetchYoucomModels', () => {
   })
 
   test.each([
-    ['listed models', modelsResponse(['kimi-k3', 'new-model'])],
+    ['listed models', modelsResponse(['kimi-k3', 'glm-5.3'])],
     ['the 404 snapshot', new Response('', { status: 404 })],
   ])('points %s at the checked base URL, so a proxy override carries through', async (_label, response) => {
     stubFetch(response)
@@ -224,11 +230,11 @@ describe('keys without inference access', () => {
         const provider = await loadYoucomProvider()
         expect(provider.getModels()).toEqual([])
 
-        // The first cache-only refresh saves nothing, so the next start checks again.
+        // The first cache-only refresh saves the empty result, so the next start skips the check.
         const { context, publications } = refreshContext({ allowNetwork: false })
         await provider.refreshModels?.(context)
         expect(provider.getModels()).toEqual([])
-        expect(publications.some((publication) => publication.persist)).toBe(false)
+        expect(publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
       } finally {
         rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
         delete process.env.PI_CODING_AGENT_DIR
@@ -237,7 +243,7 @@ describe('keys without inference access', () => {
   )
 
   test.each(NO_ACCESS)(
-    '%s (%i) on a network refresh clears a saved list',
+    '%s (%i) on a network refresh replaces a saved list with an empty one',
     async (_label, status, message, type, code) => {
       stubFetch(gatewayDenial(status, message, type, code))
       const provider = youcomProvider()
@@ -250,7 +256,7 @@ describe('keys without inference access', () => {
       await provider.refreshModels?.(context)
 
       expect(provider.getModels()).toEqual([])
-      expect(publications.at(-1)?.persist).toBeNull()
+      expect(publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
     },
   )
 
@@ -290,7 +296,7 @@ describe('model list lifecycle', () => {
     expect(publications.at(-1)?.persist).toMatchObject({ models: [{ id: 'kimi-k3' }] })
   })
 
-  test('network refresh without access hides saved models and clears the saved list', async () => {
+  test('network refresh without access hides saved models and saves the empty result', async () => {
     stubFetch(denied(402))
     const provider = youcomProvider()
     const { context, publications } = refreshContext({
@@ -302,7 +308,16 @@ describe('model list lifecycle', () => {
     await provider.refreshModels?.(context)
 
     expect(provider.getModels()).toEqual([])
-    expect(publications.at(-1)?.persist).toBeNull()
+    expect(publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
+  })
+
+  test('a network error saves nothing, so the next start checks again', async () => {
+    spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    const provider = youcomProvider()
+    const { context, publications } = refreshContext({ allowNetwork: true, key: 'ydc-test' })
+
+    expect(provider.refreshModels?.(context)).rejects.toThrow('offline')
+    expect(publications).toEqual([])
   })
 
   test('a saved list is restored on a cache-only start without a network call', async () => {
@@ -315,6 +330,28 @@ describe('model list lifecycle', () => {
 
     expect(provider.getModels().length).toBe(2)
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test('a saved no-access result restores as no models', async () => {
+    const provider = youcomProvider({ initialModels: SNAPSHOT_MODELS.slice(0, 1) })
+    const { context } = refreshContext({ allowNetwork: false, stored: [] })
+
+    await provider.refreshModels?.(context)
+
+    expect(provider.getModels()).toEqual([])
+  })
+
+  test('the result seeded at load never overwrites a newer saved result', async () => {
+    // Pi runs a cache-only phase before every network phase. Once anything is saved, a later
+    // cache-only phase sees it in context.stored and must not republish the load-time result.
+    const provider = youcomProvider({ initialModels: [] })
+    const later = SNAPSHOT_MODELS.slice(0, 2)
+    const { context, publications } = refreshContext({ allowNetwork: false, stored: later })
+
+    await provider.refreshModels?.(context)
+
+    expect(provider.getModels()).toEqual(later)
+    expect(publications.some((publication) => publication.persist !== undefined)).toBe(false)
   })
 
   test('saves the list seeded at load on the first cache-only refresh', async () => {
@@ -413,6 +450,11 @@ describe('loadYoucomProvider (first run)', () => {
     ['no key', {}, undefined],
     ['PI_OFFLINE', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '1' }, undefined],
     ['a saved list', { YDC_API_KEY: 'ydc-env' }, { youcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0 } }],
+    [
+      'a recent no-access check',
+      { YDC_API_KEY: 'ydc-env' },
+      { youcom: { models: [], checkedAt: Date.now() - 30 * 60 * 1000 } },
+    ],
   ])('makes no network call with %s', async (_label, env, store) => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     Object.assign(process.env, env)
@@ -421,6 +463,19 @@ describe('loadYoucomProvider (first run)', () => {
     await loadYoucomProvider()
 
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['a no-access check older than an hour', { youcom: { models: [], checkedAt: Date.now() - 61 * 60 * 1000 } }],
+    ['a no-access check from the future (clock change)', { youcom: { models: [], checkedAt: Date.now() + 60_000 } }],
+    ['an empty entry with no timestamp', { youcom: { models: [] } }],
+  ])('checks again with %s', async (_label, store) => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    process.env.YDC_API_KEY = 'ydc-env'
+    writeAgentFile('models-store.json', store)
+
+    expect((await loadYoucomProvider()).getModels().map((model) => model.id)).toEqual(['kimi-k3'])
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -341,7 +341,7 @@
   {
     "id": "minimax-m3",
     "name": "MiniMax M3",
-    "reasoning": true,
+    "reasoning": false,
     "input": ["text", "image"],
     "compat": {
       "supportsStrictMode": true
