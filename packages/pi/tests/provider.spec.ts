@@ -18,6 +18,43 @@ const stubFetch = (response: Response) => spyOn(globalThis, 'fetch').mockResolve
 const modelsResponse = (ids: string[]) => Response.json({ data: ids.map((id) => ({ id })) })
 const denied = (status: number) => Response.json({ error: { message: 'denied', code: String(status) } }, { status })
 
+// Every way GET /v1/models refuses a key without inference access, with the gateway's exact
+// bodies (ydc_grounded_inference credit_gate.py and custom_auth.py). Production /v1/models
+// returned all of these in the 30 days before this was written.
+const NO_ACCESS: [label: string, status: number, message: string, type: string, code: string][] = [
+  [
+    'self-serve key with no purchased credit',
+    402,
+    'This feature requires purchased API credits. Purchase credits to unlock it.',
+    'budget_exceeded',
+    'insufficient_credits',
+  ],
+  [
+    'purchased credit used up',
+    402,
+    'Your purchased API credit balance is used up. Add credits to continue using this feature.',
+    'budget_exceeded',
+    'insufficient_credits',
+  ],
+  [
+    'enterprise key without inference enabled',
+    403,
+    'Inference is not enabled for this account. Contact your account manager.',
+    'auth_error',
+    'inference_not_enabled',
+  ],
+  [
+    'tenant with no model grants',
+    403,
+    'API key tenant does not have access to this service',
+    'key_model_access_denied',
+    'model_access_denied',
+  ],
+  ['invalid key', 401, 'Invalid API key', 'auth_error', '401'],
+]
+const gatewayDenial = (status: number, message: string, type: string, code: string) =>
+  Response.json({ error: { message, type, param: 'api_key', code } }, { status })
+
 type Refresh = {
   context: RefreshModelsContext
   publications: ModelsPublication[]
@@ -167,6 +204,73 @@ describe('fetchYoucomModels', () => {
     stubFetch(new Response('', { status: 500 }))
 
     expect(fetchYoucomModels('ydc-test', BASE_URL, signal())).rejects.toThrow('500')
+  })
+})
+
+describe('keys without inference access', () => {
+  test.each(NO_ACCESS)('%s (%i) lists no models', async (_label, status, message, type, code) => {
+    stubFetch(gatewayDenial(status, message, type, code))
+
+    expect(await fetchYoucomModels('ydc-test', BASE_URL, signal())).toEqual([])
+  })
+
+  test.each(NO_ACCESS)(
+    '%s (%i) on first run registers a provider with no models',
+    async (_label, status, message, type, code) => {
+      stubFetch(gatewayDenial(status, message, type, code))
+      process.env.YDC_API_KEY = 'ydc-search-only'
+      process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), 'yc-pi-'))
+      try {
+        const provider = await loadYoucomProvider()
+        expect(provider.getModels()).toEqual([])
+
+        // The first cache-only refresh saves nothing, so the next start checks again.
+        const { context, publications } = refreshContext({ allowNetwork: false })
+        await provider.refreshModels?.(context)
+        expect(provider.getModels()).toEqual([])
+        expect(publications.some((publication) => publication.persist)).toBe(false)
+      } finally {
+        rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
+        delete process.env.PI_CODING_AGENT_DIR
+      }
+    },
+  )
+
+  test.each(NO_ACCESS)(
+    '%s (%i) on a network refresh clears a saved list',
+    async (_label, status, message, type, code) => {
+      stubFetch(gatewayDenial(status, message, type, code))
+      const provider = youcomProvider()
+      const { context, publications } = refreshContext({
+        allowNetwork: true,
+        key: 'ydc-test',
+        stored: SNAPSHOT_MODELS.slice(0, 3),
+      })
+
+      await provider.refreshModels?.(context)
+
+      expect(provider.getModels()).toEqual([])
+      expect(publications.at(-1)?.persist).toBeNull()
+    },
+  )
+
+  test('a search-only key that later buys credit gets models on the next network refresh', async () => {
+    const provider = youcomProvider()
+    const fetch = stubFetch(
+      gatewayDenial(
+        402,
+        'This feature requires purchased API credits. Purchase credits to unlock it.',
+        'budget_exceeded',
+        'insufficient_credits',
+      ),
+    )
+    await provider.refreshModels?.(refreshContext({ allowNetwork: true, key: 'ydc-test' }).context)
+    expect(provider.getModels()).toEqual([])
+
+    fetch.mockResolvedValue(modelsResponse(['kimi-k3.1-pro', 'glm-5.3']))
+    await provider.refreshModels?.(refreshContext({ allowNetwork: true, key: 'ydc-test' }).context)
+
+    expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3.1-pro', 'glm-5.3'])
   })
 })
 
