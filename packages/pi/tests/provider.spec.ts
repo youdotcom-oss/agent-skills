@@ -333,7 +333,7 @@ describe('model list lifecycle', () => {
   })
 
   test('a saved no-access result restores as no models', async () => {
-    const provider = youcomProvider({ initialModels: SNAPSHOT_MODELS.slice(0, 1) })
+    const provider = youcomProvider()
     const { context } = refreshContext({ allowNetwork: false, stored: [] })
 
     await provider.refreshModels?.(context)
@@ -341,17 +341,34 @@ describe('model list lifecycle', () => {
     expect(provider.getModels()).toEqual([])
   })
 
-  test('the result seeded at load never overwrites a newer saved result', async () => {
-    // Pi runs a cache-only phase before every network phase. Once anything is saved, a later
-    // cache-only phase sees it in context.stored and must not republish the load-time result.
+  test('the result seeded at load is saved by a later refresh when Pi supersedes the first', async () => {
+    // Registering a provider starts a cache-only refresh, and Pi starts another right after; the
+    // newer one supersedes the older, whose publish then returns false.
     const provider = youcomProvider({ initialModels: [] })
-    const later = SNAPSHOT_MODELS.slice(0, 2)
-    const { context, publications } = refreshContext({ allowNetwork: false, stored: later })
+    const superseded = refreshContext({ allowNetwork: false })
+    superseded.context.publish = async () => false
+    await provider.refreshModels?.(superseded.context)
 
-    await provider.refreshModels?.(context)
+    const current = refreshContext({ allowNetwork: false })
+    await provider.refreshModels?.(current.context)
+
+    expect(current.publications.at(-1)?.persist).toMatchObject({ models: [], checkedAt: expect.any(Number) })
+  })
+
+  test('the result seeded at load is saved once, then later refreshes restore what is saved', async () => {
+    // Pi runs a cache-only phase before every network phase, so the load-time result must be
+    // saved by the first one only; republishing it later would overwrite a newer network result.
+    const provider = youcomProvider({ initialModels: [] })
+    const first = refreshContext({ allowNetwork: false, stored: SNAPSHOT_MODELS.slice(0, 1) })
+    await provider.refreshModels?.(first.context)
+    expect(first.publications.at(-1)?.persist).toMatchObject({ models: [] })
+
+    const later = SNAPSHOT_MODELS.slice(0, 2)
+    const second = refreshContext({ allowNetwork: false, stored: later })
+    await provider.refreshModels?.(second.context)
 
     expect(provider.getModels()).toEqual(later)
-    expect(publications.some((publication) => publication.persist !== undefined)).toBe(false)
+    expect(second.publications.some((publication) => publication.persist !== undefined)).toBe(false)
   })
 
   test('saves the list seeded at load on the first cache-only refresh', async () => {
@@ -463,6 +480,24 @@ describe('loadYoucomProvider (first run)', () => {
     await loadYoucomProvider()
 
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test('a fresh check after the hour saves its result, so the start after it skips the check', async () => {
+    // Pi's cache-only phase still sees the expired entry in context.stored, so the result of the
+    // load-time recheck must be saved over it.
+    stubFetch(denied(402))
+    process.env.YDC_API_KEY = 'ydc-env'
+    const expired = { models: [], checkedAt: Date.now() - 61 * 60 * 1000 }
+    writeAgentFile('models-store.json', { youcom: expired })
+
+    const provider = await loadYoucomProvider()
+    const { context, publications } = refreshContext({ allowNetwork: false, stored: [] })
+    context.stored = expired
+    await provider.refreshModels?.(context)
+
+    const saved = publications.at(-1)?.persist
+    expect(saved).toMatchObject({ models: [] })
+    expect((saved as { checkedAt: number }).checkedAt).toBeGreaterThan(expired.checkedAt)
   })
 
   test.each([

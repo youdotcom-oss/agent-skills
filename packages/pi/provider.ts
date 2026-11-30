@@ -228,18 +228,20 @@ const configuredBaseUrl = () => {
  */
 export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}): Provider<'openai-completions'> => {
   let models: YoucomModel[] = options.initialModels ?? []
+  // The load-time check result, saved by the next refresh. Cleared only once Pi accepts the save
+  // (a superseded refresh is rejected), so a later refresh never writes it over a newer result.
+  let unsaved = options.initialModels
   const streams = withYoucomClientInfo(openAICompletionsApi())
 
   // An empty list is saved too: it records "no inference access" with its time, so the next
   // start can skip the blocking check (see hasSavedResult).
-  const publish = async (context: RefreshModelsContext, fetched: YoucomModel[]) => {
-    await context.publish({
+  const publish = (context: RefreshModelsContext, fetched: YoucomModel[]) =>
+    context.publish({
       persist: { models: fetched, checkedAt: Date.now() },
       update: () => {
         models = fetched
       },
     })
-  }
 
   return {
     id: 'youcom',
@@ -249,7 +251,11 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
     getModels: () => models,
     refreshModels: async (context) => {
       const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === 'youcom')
-      if (stored) {
+      if (unsaved) {
+        // The load-time check ran because no result, or only an expired one, was saved.
+        if (!(await publish(context, unsaved))) return
+        unsaved = undefined
+      } else if (stored) {
         const restored = await context.publish({
           update: () => {
             models = stored
@@ -262,11 +268,7 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
         const key = credentialKey(context)
         if (!key || context.signal.aborted) return
         await publish(context, await fetchYoucomModels(key, baseUrl, context.signal))
-        return
       }
-      // First run: save the result of the check made at load, so later starts restore it
-      // without checking again. No result (no key, offline, or a failed check) saves nothing.
-      if (!context.stored && options.initialModels) await publish(context, options.initialModels)
     },
     stream: (model, context, options) => streams.stream(model, context, options),
     streamSimple: (model, context, options) => streams.streamSimple(model, context, options),
@@ -277,8 +279,9 @@ export const youcomProvider = (options: { initialModels?: YoucomModel[] } = {}):
  * Builds the provider for registration. On the first run (a key, no saved result, not offline)
  * it checks access before returning, so a key with inference access has models before Pi picks
  * the initial model. A "no access" result from the last hour counts as saved, so keys without
- * inference access don't pay for the check on every start. Pi awaits async extension factories, and its startup refreshes overlap
- * and supersede each other, so a check started from a refresh can lose that race.
+ * inference access don't pay for the check on every start. Pi awaits async extension factories,
+ * and its startup refreshes overlap and supersede each other, so a check started from a refresh
+ * can lose that race. A failed check (network error or timeout) saves nothing.
  *
  * @returns the provider to pass to `pi.registerProvider()`.
  *
