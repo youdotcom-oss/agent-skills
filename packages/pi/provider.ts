@@ -109,8 +109,9 @@ export const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomM
  * - A missing endpoint (404), for example a proxy configured in models.json, gets the snapshot.
  * - Anything else throws, so Pi reports the refresh error and keeps the last saved list.
  *
- * Every returned model carries `baseUrl`, so listed and saved models point at the endpoint that
- * was checked, including a proxy configured in models.json.
+ * Returned models keep the default base URL. Pi applies a `models.json` base URL override to the
+ * provider's models at request time, so requests follow the current override, not the one in
+ * effect when the list was saved.
  *
  * @param key - the You.com API key, sent as a bearer token.
  * @param baseUrl - the API base URL; `/models` is appended.
@@ -130,9 +131,8 @@ export const fetchYoucomModels = async (
     headers: { accept: 'application/json', authorization: `Bearer ${key}` },
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   })
-  const atBaseUrl = (model: YoucomModel): YoucomModel => ({ ...model, baseUrl })
   if (response.status === 401 || response.status === 402 || response.status === 403) return []
-  if (response.status === 404) return SNAPSHOT_MODELS.map(atBaseUrl)
+  if (response.status === 404) return SNAPSHOT_MODELS
   if (!response.ok) throw new Error(`You.com model list request failed: ${response.status}`)
   const body: unknown = await response.json()
   if (typeof body !== 'object' || body === null || !('data' in body) || !Array.isArray(body.data)) {
@@ -142,7 +142,7 @@ export const fetchYoucomModels = async (
   return (body.data as unknown[]).flatMap((entry) => {
     if (typeof entry !== 'object' || entry === null || !('id' in entry) || typeof entry.id !== 'string') return []
     const base = known.get(entry.id)
-    return base ? [atBaseUrl(toYoucomModel(entry as YoucomApiModel, base))] : []
+    return base ? [toYoucomModel(entry as YoucomApiModel, base)] : []
   })
 }
 

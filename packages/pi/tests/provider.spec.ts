@@ -197,13 +197,15 @@ describe('fetchYoucomModels', () => {
   test.each([
     ['listed models', modelsResponse(['kimi-k3', 'glm-5.3'])],
     ['the 404 snapshot', new Response('', { status: 404 })],
-  ])('points %s at the checked base URL, so a proxy override carries through', async (_label, response) => {
+  ])('keeps the default base URL on %s, so removing a proxy override takes effect', async (_label, response) => {
+    // Pi applies a models.json baseUrl to the provider's models at request time. A saved list that
+    // carried the proxy URL kept sending print-mode requests there after the override was removed.
     stubFetch(response)
 
     const models = await fetchYoucomModels('ydc-test', 'https://proxy.example/v1', signal())
 
     expect(models.length).toBeGreaterThan(0)
-    expect(new Set(models.map((model) => model.baseUrl))).toEqual(new Set(['https://proxy.example/v1']))
+    expect(new Set(models.map((model) => model.baseUrl))).toEqual(new Set([BASE_URL]))
   })
 
   test('throws on other failures so pi reports the refresh error', async () => {
