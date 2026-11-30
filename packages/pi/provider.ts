@@ -235,8 +235,8 @@ const configuredBaseUrl = () => {
  * next interactive start. The result, an empty list included, is saved for offline and
  * print-mode starts.
  *
- * @param options - `initialModels` seeds the list before the first refresh; see
- *   {@link loadYoucomProvider}.
+ * @param options - `initialModels` seeds the list before the first refresh, and `initialKey`
+ *   is the key that list was checked with; see {@link loadYoucomProvider}.
  * @returns the provider to pass to `pi.registerProvider()`.
  *
  * @public
@@ -297,9 +297,10 @@ export const youcomProvider = (
  * Builds the provider for registration. On the first run (a key, no saved result, not offline)
  * it checks access before returning, so a key with inference access has models before Pi picks
  * the initial model. A "no access" result for the same key from the last hour counts as saved,
- * so keys without inference access don't pay for the check on every start. Pi awaits async extension factories,
- * and its startup refreshes overlap and supersede each other, so a check started from a refresh
- * can lose that race. A failed check (network error or timeout) saves nothing.
+ * so keys without inference access don't pay for the check on every start. Pi awaits async
+ * extension factories, and its startup refreshes overlap and supersede each other, so a check
+ * started from a refresh can lose that race. A failed check (network error or timeout) saves
+ * nothing.
  *
  * @returns the provider to pass to `pi.registerProvider()`.
  *
