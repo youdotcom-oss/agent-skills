@@ -52,7 +52,7 @@ The plugin takes an optional config. Every field defaults when omitted, so the s
 |---|---|---|---|
 | `apiKey` | string | `$YDC_API_KEY` | You.com API key. An explicit value wins over the launch environment's `YDC_API_KEY`, which wins over `$YDC_API_KEY`. Empty enables the keyless search fallback and disables fetch. |
 | `baseURL` | string | `https://ydc-index.io` | Base endpoint for `/v1/search` and `/v1/contents`. A path prefix (for a proxy) is preserved. |
-| `freeSearchURL` | string | `https://api.you.com/mcp?profile=free` | Keyless MCP endpoint used when `apiKey` is empty. No fetch equivalent exists. |
+| `freeSearchURL` | string | `https://api.you.com/mcp/free` | Keyless MCP endpoint used when `apiKey` is empty. No fetch equivalent exists. |
 | `numResults` | number | server default | Default result count when a request carries no `maxResults`. |
 | `includeNews` | boolean | `true` | Merge `results.news[]` into search sources alongside `results.web[]`. |
 | `knowledge` | `core` | off | Request licensed knowledge results alongside web and news, surfaced as the search result's answer `content` with data-provider credits appended. Only `core` is accepted. |
@@ -66,7 +66,7 @@ The plugin takes an optional config. Every field defaults when omitted, so the s
 
 ## Requirements
 
-DeepSeek Harness is in developer preview and ships `cordis` / `dsh-mcp-client` / `dsh-skill` / `dsh-skill-filesystem` / `dsh-web` as separate peer dependencies. The peer-dep ranges in [`package.json`](./package.json) track dsh's prerelease line accordingly. The composition must already have `@deepseek-ai/dsh-skill`, `@deepseek-ai/dsh-mcp-client`, and `@deepseek-ai/dsh-web` loaded — every shipped dsh profile does.
+DeepSeek Harness is in developer preview and ships `cordis` / `dsh-launch-environment` / `dsh-mcp-client` / `dsh-skill-filesystem` / `dsh-web` as separate peer dependencies. The `dsh-*` peer-dep ranges in [`package.json`](./package.json) set a minimum supported dsh version, with no upper bound; `cordis` keeps a `^4.0.4` range. The composition must already have `@deepseek-ai/dsh-skill`, `@deepseek-ai/dsh-mcp-client`, and `@deepseek-ai/dsh-web` loaded — every shipped dsh profile does.
 
 > The keyless search path sends a bare `tools/call` (no `initialize` handshake) to the `you-search` tool on the anonymous MCP server, relying on observed rather than documented server behavior. If the upstream ever starts requiring an `initialize` round-trip, the keyless path will need a small session-cache layer. The keyed path uses the regular You.com HTTP API and is unaffected.
 
