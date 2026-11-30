@@ -170,8 +170,8 @@ const withYoucomClientInfo = (streams: ProviderStreams): ProviderStreams => ({
 const credentialKey = (context: RefreshModelsContext) =>
   context.credential?.type === 'oauth' ? context.credential.access : context.credential?.key
 
-// Pi's agent directory, where it keeps models.json and models-store.json. Expands `~` the way
-// Pi does for PI_CODING_AGENT_DIR.
+// Pi's agent directory, where it keeps auth.json, models.json, and models-store.json. Expands
+// `~` the way Pi does for PI_CODING_AGENT_DIR.
 const agentDir = () => {
   const dir = process.env.PI_CODING_AGENT_DIR
   if (!dir) return join(homedir(), '.pi', 'agent')
@@ -242,7 +242,7 @@ const configuredBaseUrl = () => {
 
 /**
  * The You.com inference provider: OpenAI Chat Completions at `https://api.you.com/v1`,
- * authenticated with `YDC_API_KEY`.
+ * authenticated with a key saved with `/login` or `YDC_API_KEY`.
  *
  * Lists only models the key has been confirmed to use. Pi refreshes catalogs at interactive
  * startup and when `/model` opens, so a key that gains inference access picks up models on the
@@ -310,11 +310,11 @@ export const youcomProvider = (
 /**
  * Builds the provider for registration. On the first run (a key from `/login` or `YDC_API_KEY`,
  * no saved result, not offline) it checks access before returning, so a key with inference access
- * has models before Pi picks the initial model. A "no access" result for the same key from the last hour counts as saved,
- * so keys without inference access don't pay for the check on every start. Pi awaits async
- * extension factories, and its startup refreshes overlap and supersede each other, so a check
- * started from a refresh can lose that race. A failed check (network error or timeout) saves
- * nothing.
+ * has models before Pi picks the initial model. A "no access" result for the same key from the
+ * last hour counts as saved, so keys without inference access don't pay for the check on every
+ * start. Pi awaits async extension factories, and its startup refreshes overlap and supersede
+ * each other, so a check started from a refresh can lose that race. A failed check (network
+ * error or timeout) saves nothing.
  *
  * @returns the provider to pass to `pi.registerProvider()`.
  *
