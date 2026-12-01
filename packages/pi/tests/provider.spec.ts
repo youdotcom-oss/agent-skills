@@ -418,6 +418,9 @@ describe('model list lifecycle', () => {
   })
 })
 
+// A models-store.json to write before a test, built when the test runs.
+type SavedStore = () => Promise<Record<string, unknown>> | undefined
+
 describe('loadYoucomProvider (first run)', () => {
   const writeAgentFile = (name: string, value: unknown) =>
     writeFileSync(join(getAgentDir(), name), JSON.stringify(value))
@@ -490,7 +493,6 @@ describe('loadYoucomProvider (first run)', () => {
     expect((await loadYoucomProvider()).getModels()).toEqual([])
   })
 
-  type SavedStore = () => Promise<Record<string, unknown>> | undefined
   test.each<[string, Record<string, string>, SavedStore]>([
     ['no key', {}, () => undefined],
     ['PI_OFFLINE', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '1' }, () => undefined],
@@ -533,7 +535,7 @@ describe('loadYoucomProvider (first run)', () => {
     expect((saved as { checkedAt: number }).checkedAt).toBeGreaterThan(expired.checkedAt)
   })
 
-  test.each<[string, () => Promise<Record<string, unknown>>]>([
+  test.each<[string, SavedStore]>([
     [
       'a no-access check older than an hour',
       async () => ({ youcom: await savedEntryFor('ydc-env', [], Date.now() - 61 * 60 * 1000) }),
