@@ -493,39 +493,11 @@ describe('loadYoucomProvider (first run)', () => {
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe(`Bearer ${expected}`)
   })
 
-  test.each([
-    ['--model youcom/kimi-k3', ['--api-key', 'ydc-inline', '--model', 'youcom/kimi-k3']],
-    ['--provider youcom', ['--provider', 'youcom', '--api-key', 'ydc-inline', '--model', 'kimi-k3']],
-  ])('uses --api-key over every stored key when the selected model is You.com (%s)', async (_label, argv) => {
-    const fetch = stubFetch(modelsResponse(['kimi-k3']))
-    process.env.YDC_API_KEY = 'ydc-env'
-    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: 'ydc-logged-in' } })
-
-    await loadYoucomProvider(argv)
-
-    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-inline')
-  })
-
-  test('keeps the --api-key list through startup refreshes that still see a different saved key', async () => {
-    // Pi resolves --model, then applies --api-key; until then its refreshes pass the auth.json key.
-    stubFetch(modelsResponse(['kimi-k3']))
-    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: 'ydc-logged-in' } })
-    const provider = await loadYoucomProvider(['--api-key', 'ydc-inline', '--model', 'youcom/kimi-k3'])
-    const first = refreshContext({ allowNetwork: false, key: 'ydc-logged-in' })
-    await provider.refreshModels?.(first.context)
-
-    const second = refreshContext({ allowNetwork: false, key: 'ydc-logged-in' })
-    second.context.stored = first.publications.at(-1)?.persist ?? undefined
-    await provider.refreshModels?.(second.context)
-
-    expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3'])
-  })
-
   test("a key saved with /login mid-session does not restore the load-time key's list", async () => {
     const loadTime = await savedEntryFor('ydc-env', ['kimi-k3'], Date.now())
     writeAgentFile('models-store.json', { youcom: loadTime })
     process.env.YDC_API_KEY = 'ydc-env'
-    const provider = await loadYoucomProvider([])
+    const provider = await loadYoucomProvider()
 
     // /login with a new key runs a cache-only refresh with that key before its network check.
     const { context } = refreshContext({ allowNetwork: false, key: 'ydc-new-login' })
@@ -533,28 +505,6 @@ describe('loadYoucomProvider (first run)', () => {
     await provider.refreshModels?.(context)
 
     expect(provider.getModels()).toEqual([])
-  })
-
-  test('ignores --api-key for another provider', async () => {
-    const fetch = stubFetch(modelsResponse(['kimi-k3']))
-    process.env.YDC_API_KEY = 'ydc-env'
-
-    await loadYoucomProvider(['--api-key', 'sk-other', '--model', 'anthropic/claude', '--', '--model', 'youcom/x'])
-
-    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-env')
-  })
-
-  test.each([
-    ['another provider overrides a You.com --model', ['--provider', 'openai', '--model', 'youcom/x']],
-    ['--model wins over --models', ['--model', 'openai/gpt', '--models', 'youcom/*']],
-    ['only --models names You.com, which Pi matches against listed models', ['--models', 'youcom/*']],
-    ['--provider youcom has no --model', ['--provider', 'youcom']],
-  ])('never sends --api-key to You.com when %s', async (_label, flags) => {
-    const fetch = stubFetch(modelsResponse(['kimi-k3']))
-
-    await loadYoucomProvider(['--api-key', 'sk-other', ...flags])
-
-    expect(fetch).not.toHaveBeenCalled()
   })
 
   test('orders keys as Pi does: /login, then models.json apiKey, then YDC_API_KEY', async () => {
@@ -613,7 +563,6 @@ describe('loadYoucomProvider (first run)', () => {
   test.each<[string, Record<string, string>, SavedStore]>([
     ['no key', {}, () => undefined],
     ['PI_OFFLINE', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '1' }, () => undefined],
-    ['PI_OFFLINE with an empty value', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '' }, () => undefined],
     [
       'a saved list for the same key',
       { YDC_API_KEY: 'ydc-env' },

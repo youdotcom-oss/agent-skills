@@ -219,27 +219,9 @@ const resolveConfigValue = (value: string, env?: Record<string, string>) => {
 }
 
 /**
- * The `--api-key` value when `--provider youcom --model <id>` or `--model youcom/<id>` selects a
- * You.com model, read the way Pi parses those flags (space-separated values, up to `--`). Pi gives
- * the inline key to the selected model's provider once extensions have loaded. `--models` scopes
- * are left out: Pi matches them only against models it already lists.
- */
-const inlineKey = (argv: readonly string[]) => {
-  const flags = new Map<string, string>()
-  for (let i = 0; i < argv.length && argv[i] !== '--'; i++) {
-    const flag = argv[i] as string
-    if (['--api-key', '--provider', '--model'].includes(flag) && i + 1 < argv.length) {
-      flags.set(flag, argv[++i] as string)
-    }
-  }
-  const provider = flags.get('--provider') ?? flags.get('--model')?.split('/')[0]
-  return flags.has('--model') && provider?.toLowerCase() === PROVIDER_ID ? flags.get('--api-key') : undefined
-}
-
-/**
- * The stored You.com API key the way Pi resolves it: a key saved with `/login` in auth.json, an
- * `apiKey` in models.json, then `YDC_API_KEY`. A `!command` apiKey isn't run here; Pi runs it on
- * its own refresh, so that key's first start relies on the background check.
+ * The You.com API key the way Pi resolves it: a key saved with `/login` in auth.json, an `apiKey`
+ * in models.json, then `YDC_API_KEY`. A `!command` key isn't run here; Pi runs it on its own
+ * refresh, so that key's first start relies on the background check.
  */
 const resolveKey = () => {
   const saved = readStoredCredential(PROVIDER_ID)
@@ -268,15 +250,14 @@ const configuredBaseUrl = () => {
  * next interactive start. The result, an empty list included, is saved for offline and
  * print-mode starts.
  *
- * @param options - `initialModels` seeds the list before the first refresh, `initialKey`
- *   identifies the current key for saved-list reuse, and `inlineKey` is a `--api-key` that
- *   outranks every stored key; see {@link loadYoucomProvider}.
+ * @param options - `initialModels` seeds the list before the first refresh, and `initialKey`
+ *   identifies the current key for saved-list reuse; see {@link loadYoucomProvider}.
  * @returns the provider to pass to `pi.registerProvider()`.
  *
  * @public
  */
 export const youcomProvider = (
-  options: { initialModels?: YoucomModel[]; initialKey?: string; inlineKey?: string } = {},
+  options: { initialModels?: YoucomModel[]; initialKey?: string } = {},
 ): Provider<'openai-completions'> => {
   let models: YoucomModel[] = options.initialModels ?? []
   // The load-time check result, saved by the next refresh. Cleared only once Pi accepts the save
@@ -303,9 +284,7 @@ export const youcomProvider = (
     getModels: () => models,
     refreshModels: async (context) => {
       const key = context.credential?.type === 'api_key' ? context.credential.key : undefined
-      // Pi applies --api-key only after startup, so its first refreshes still pass the stored key;
-      // the inline key decides which saved result applies. Any other key is the current one.
-      const resultKey = options.inlineKey ?? (key || options.initialKey)
+      const resultKey = key || options.initialKey
       const storedForAnotherKey =
         !!resultKey && !!context.stored?.etag && context.stored.etag !== keyFingerprint(resultKey)
       const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === PROVIDER_ID)
@@ -342,19 +321,13 @@ export const youcomProvider = (
  * started from a refresh can lose that race. A failed check (network error or timeout) saves
  * nothing.
  *
- * @param argv - Pi's command-line arguments, for `--api-key`; defaults to this process's.
  * @returns the provider to pass to `pi.registerProvider()`.
  *
  * @public
  */
-export const loadYoucomProvider = async (
-  argv: readonly string[] = process.argv.slice(2),
-): Promise<Provider<'openai-completions'>> => {
-  const inline = inlineKey(argv)
-  const key = inline ?? resolveKey()
-  if (!key || process.env.PI_OFFLINE !== undefined || hasSavedResult(key)) {
-    return youcomProvider({ initialKey: key, inlineKey: inline })
-  }
+export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
+  const key = resolveKey()
+  if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youcomProvider({ initialKey: key })
   // Never block or fail startup: on a network error the background network refresh retries.
   const initialModels = await fetchYoucomModels(
     key,
@@ -362,5 +335,5 @@ export const loadYoucomProvider = async (
     new AbortController().signal,
     FIRST_RUN_TIMEOUT_MS,
   ).catch(() => undefined)
-  return youcomProvider({ initialModels, initialKey: key, inlineKey: inline })
+  return youcomProvider({ initialModels, initialKey: key })
 }

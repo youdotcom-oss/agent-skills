@@ -48,9 +48,8 @@ pi --model youcom/kimi-k3.1-pro
 pi --list-models youcom
 ```
 
-`--api-key` also works when `--model` names a You.com model, for example
-`pi --api-key <key> --model youcom/kimi-k3.1-pro`. The key is checked like a
-saved one and takes precedence over it.
+`--api-key` alone lists no You.com models; models are listed for the key from
+one of those three.
 
 The package lists the models on that page. You.com models appear only after
 `GET /v1/models` confirms your key may use them. A key without inference access
