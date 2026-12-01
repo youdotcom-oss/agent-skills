@@ -456,6 +456,39 @@ describe('loadYoucomProvider (first run)', () => {
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-logged-in')
   })
 
+  test.each([
+    ['a literal key', 'ydc-in-models-json', {}],
+    ['an environment variable reference', '$MY_YOUCOM_KEY', { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
+    ['a braced reference', 'pre-${MY_YOUCOM_KEY}', { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
+  ])("uses an apiKey from Pi's models.json: %s", async (_label, apiKey, env) => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    Object.assign(process.env, env)
+    writeAgentFile('models.json', { providers: { youcom: { apiKey } } })
+    try {
+      expect((await loadYoucomProvider()).getModels().map((model) => model.id)).toEqual(['kimi-k3'])
+    } finally {
+      for (const name of Object.keys(env)) delete process.env[name]
+    }
+    const expected = apiKey.startsWith('pre-') ? 'pre-ydc-in-models-json' : 'ydc-in-models-json'
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe(`Bearer ${expected}`)
+  })
+
+  test('orders keys as Pi does: /login, then models.json apiKey, then YDC_API_KEY', async () => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    process.env.YDC_API_KEY = 'ydc-env'
+    writeAgentFile('models.json', { providers: { youcom: { apiKey: 'ydc-models-json' } } })
+    await loadYoucomProvider()
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-models-json')
+  })
+
+  test('never runs a !command apiKey at load; Pi runs it on its own refresh', async () => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    writeAgentFile('models.json', { providers: { youcom: { apiKey: '!touch /tmp/should-not-run' } } })
+
+    expect((await loadYoucomProvider()).getModels()).toEqual([])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   test("uses a base URL override from Pi's models.json", async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'

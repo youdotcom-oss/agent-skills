@@ -197,25 +197,51 @@ const hasSavedResult = (key: string) => {
   return age >= 0 && age < NO_ACCESS_RECHECK_MS
 }
 
+/** The `providers.youcom` entry of Pi's models.json, if any. */
+const configuredProvider = () =>
+  (readJson('models.json') as { providers?: { youcom?: { baseUrl?: unknown; apiKey?: unknown } } } | undefined)
+    ?.providers?.youcom
+
+// A models.json value with `$NAME` / `${NAME}` environment references resolved, as Pi does.
+// `$$` and `$!` are a literal `$` and `!`. Undefined when a referenced variable is unset.
+const resolveConfigValue = (value: string) => {
+  let missing = false
+  const resolved = value.replace(
+    /\$(\$|!|\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+    (_match, token, braced, bare) => {
+      if (token === '$' || token === '!') return token
+      const envValue = process.env[braced ?? bare]
+      if (!envValue) missing = true
+      return envValue ?? ''
+    },
+  )
+  return missing ? undefined : resolved
+}
+
 /**
- * The You.com API key the way Pi resolves it: a key saved with `/login` in auth.json first, then
- * `YDC_API_KEY`.
+ * The You.com API key the way Pi resolves it: a key saved with `/login` in auth.json, then an
+ * `apiKey` in models.json, then `YDC_API_KEY`. A `!command` apiKey isn't run here; Pi runs it on
+ * its own refresh, so that key's first start relies on the background check.
  */
 const resolveKey = () => {
   const saved = readStoredCredential(PROVIDER_ID)
-  return (saved?.type === 'api_key' && saved.key) || process.env[API_KEY_ENV]
+  if (saved?.type === 'api_key' && saved.key) return saved.key
+  const configured = configuredProvider()?.apiKey
+  if (typeof configured === 'string' && configured) {
+    return configured.startsWith('!') ? undefined : resolveConfigValue(configured)
+  }
+  return process.env[API_KEY_ENV]
 }
 
 /** The base URL, honoring a `providers.youcom.baseUrl` override in Pi's models.json. */
 const configuredBaseUrl = () => {
-  const override = (readJson('models.json') as { providers?: { youcom?: { baseUrl?: unknown } } } | undefined)
-    ?.providers?.youcom?.baseUrl
+  const override = configuredProvider()?.baseUrl
   return typeof override === 'string' && override ? override : BASE_URL
 }
 
 /**
  * The You.com inference provider: OpenAI Chat Completions at `https://api.you.com/v1`,
- * authenticated with a key saved with `/login` or `YDC_API_KEY`.
+ * authenticated with a key from `/login`, models.json, or `YDC_API_KEY`.
  *
  * Lists only models the key has been confirmed to use. Pi refreshes catalogs at interactive
  * startup and when `/model` opens, so a key that gains inference access picks up models on the
@@ -282,13 +308,13 @@ export const youcomProvider = (
 }
 
 /**
- * Builds the provider for registration. On the first run (a key from `/login` or `YDC_API_KEY`,
- * no saved result, not offline) it checks access before returning, so a key with inference access
- * has models before Pi picks the initial model. A "no access" result for the same key from the
- * last hour counts as saved, so keys without inference access don't pay for the check on every
- * start. Pi awaits async extension factories, and its startup refreshes overlap and supersede
- * each other, so a check started from a refresh can lose that race. A failed check (network
- * error or timeout) saves nothing.
+ * Builds the provider for registration. On the first run (a key, no saved result, not offline)
+ * it checks access before returning, so a key with inference access has models before Pi picks
+ * the initial model. A "no access" result for the same key from the last hour counts as saved,
+ * so keys without inference access don't pay for the check on every start. Pi awaits async
+ * extension factories, and its startup refreshes overlap and supersede each other, so a check
+ * started from a refresh can lose that race. A failed check (network error or timeout) saves
+ * nothing.
  *
  * @returns the provider to pass to `pi.registerProvider()`.
  *
