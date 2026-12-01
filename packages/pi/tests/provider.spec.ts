@@ -589,6 +589,21 @@ describe('loadYoucomProvider (first run)', () => {
     expect((saved as { checkedAt: number }).checkedAt).toBeGreaterThan(expired.checkedAt)
   })
 
+  test("restores the same key's saved list without a network call", async () => {
+    const saved = await savedEntryFor('ydc-env', ['kimi-k3'], Date.now())
+    writeAgentFile('models-store.json', { youcom: saved })
+    const fetch = stubFetch(modelsResponse(['glm-5.3']))
+    process.env.YDC_API_KEY = 'ydc-env'
+
+    const provider = await loadYoucomProvider()
+    const { context } = refreshContext({ allowNetwork: false })
+    context.stored = saved
+    await provider.refreshModels?.(context)
+
+    expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3'])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   test("does not restore another key's saved list when its recheck fails", async () => {
     const previous = await savedEntryFor('ydc-old-inference', ['kimi-k3'], Date.now())
     writeAgentFile('models-store.json', { youcom: previous })
