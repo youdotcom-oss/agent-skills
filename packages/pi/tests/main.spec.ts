@@ -42,22 +42,24 @@ const createPiMock = () => {
 }
 
 const originalApiKey = process.env.YDC_API_KEY
-const originalEnv = { offline: process.env.PI_OFFLINE, agentDir: process.env.PI_CODING_AGENT_DIR }
-
 // Loading the extension runs the provider's first-start access check. Offline mode and an empty
 // agent directory keep these registration tests off the network (CI sets a real YDC_API_KEY) and
-// away from the developer's own Pi config; provider.spec.ts covers the check itself.
+// away from the developer's own Pi config; provider.spec.ts covers the check itself. Pi's
+// getAgentDir() reads PI_CODING_AGENT_DIR, or YOUCODE_CODING_AGENT_DIR in a YouCode shell.
+const ISOLATED_ENVS = ['PI_OFFLINE', 'PI_CODING_AGENT_DIR', 'YOUCODE_CODING_AGENT_DIR'] as const
+const originalEnv = Object.fromEntries(ISOLATED_ENVS.map((name) => [name, process.env[name]]))
+const isolatedAgentDir = mkdtempSync(join(tmpdir(), 'yc-pi-main-'))
+
 beforeAll(() => {
   process.env.PI_OFFLINE = '1'
-  process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), 'yc-pi-main-'))
+  process.env.PI_CODING_AGENT_DIR = isolatedAgentDir
+  process.env.YOUCODE_CODING_AGENT_DIR = isolatedAgentDir
 })
 
 afterAll(() => {
-  rmSync(process.env.PI_CODING_AGENT_DIR ?? '', { recursive: true, force: true })
-  for (const [name, value] of [
-    ['PI_OFFLINE', originalEnv.offline],
-    ['PI_CODING_AGENT_DIR', originalEnv.agentDir],
-  ] as const) {
+  rmSync(isolatedAgentDir, { recursive: true, force: true })
+  for (const name of ISOLATED_ENVS) {
+    const value = originalEnv[name]
     if (value === undefined) delete process.env[name]
     else process.env[name] = value
   }

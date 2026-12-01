@@ -1,9 +1,10 @@
 // Pi resolves only a fixed set of pi-ai specifiers for extensions (root, /compat, /models,
 // /oauth, /providers/all). /compat re-exports the lazy API wrappers; /api/* does not resolve.
+// @earendil-works/pi-coding-agent resolves to the host's own copy, so getAgentDir() follows the
+// host's agent directory (--agent-dir, PI_CODING_AGENT_DIR, or a distribution's configDir).
 
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
   envApiKeyAuth,
@@ -14,8 +15,10 @@ import {
   type RefreshModelsContext,
   type StreamOptions,
 } from '@earendil-works/pi-ai/compat'
+import { getAgentDir, readStoredCredential } from '@earendil-works/pi-coding-agent'
 import snapshot from './models.json' with { type: 'json' }
 
+const PROVIDER_ID = 'youcom'
 const BASE_URL = 'https://api.you.com/v1'
 const API_KEY_ENV = 'YDC_API_KEY'
 const MODELS_TIMEOUT_MS = 15_000
@@ -35,12 +38,8 @@ const CLIENT_INFO = 'harness; client=pi'
 
 type YoucomModel = Model<'openai-completions'>
 
-/**
- * One entry of `GET /v1/models`.
- *
- * @public
- */
-export type YoucomApiModel = {
+/** One entry of `GET /v1/models`. */
+type YoucomApiModel = {
   id: string
   display_name?: string
   max_input_tokens?: number | null
@@ -56,8 +55,8 @@ export type YoucomApiModel = {
 
 /**
  * The public Inference Router lineup at release time. Never listed on its own: it supplies
- * reasoning, thinking levels, and request compatibility, which `GET /v1/models` does not carry,
- * and serves as the list when the endpoint is missing (404). Only models in it are listed.
+ * reasoning, thinking levels, and request compatibility, which `GET /v1/models` does not carry.
+ * Only models in it are listed.
  *
  * MINIMAL: hand-maintained; a model added to the API stays hidden until it is added here. Add a
  * sync script (needs a key, since `/v1/models` is authenticated) if model churn makes this stale.
@@ -78,14 +77,8 @@ const price = (value: string | undefined, fallback: number) => {
 /**
  * Applies one `/v1/models` entry to its snapshot model: display name, limits, image input, and
  * prices. A missing field keeps the snapshot value.
- *
- * @param entry - one entry of the `/v1/models` response.
- * @param base - the snapshot model with the same id; supplies the fields the API omits.
- * @returns the model to list.
- *
- * @public
  */
-export const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomModel => {
+const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomModel => {
   const input = entry.capabilities?.input
   return {
     ...base,
@@ -112,8 +105,8 @@ export const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomM
  *
  * - A key without inference access (401 invalid, 402 no purchased credit, 403 not enabled)
  *   gets an empty list, so Pi neither lists nor auto-selects You.com models for it.
- * - A missing endpoint (404), for example a proxy configured in models.json, gets the snapshot.
- * - Anything else throws, so Pi reports the refresh error and keeps the last saved list.
+ * - Anything else throws, including a 404 from a proxy without `/models`, so Pi reports the
+ *   refresh error and keeps the last saved list. Access is never assumed.
  *
  * Returned models keep the default base URL. Pi applies a `models.json` base URL override to the
  * provider's models at request time, so requests follow the current override, not the one in
@@ -138,7 +131,6 @@ export const fetchYoucomModels = async (
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   })
   if (response.status === 401 || response.status === 402 || response.status === 403) return []
-  if (response.status === 404) return SNAPSHOT_MODELS
   if (!response.ok) throw new Error(`You.com model list request failed: ${response.status}`)
   const body: unknown = await response.json()
   if (typeof body !== 'object' || body === null || !('data' in body) || !Array.isArray(body.data)) {
@@ -155,7 +147,7 @@ export const fetchYoucomModels = async (
 const hasHeader = (headers: StreamOptions['headers'], name: string) =>
   Object.keys(headers ?? {}).some((key) => key.toLowerCase() === name.toLowerCase())
 
-const withClientInfo = <T extends StreamOptions>(options: T | undefined): T | StreamOptions =>
+const withClientInfo = (options: StreamOptions | undefined): StreamOptions | undefined =>
   options && hasHeader(options.headers, CLIENT_INFO_HEADER)
     ? options
     : { ...options, headers: { ...options?.headers, [CLIENT_INFO_HEADER]: CLIENT_INFO } }
@@ -166,18 +158,6 @@ const withYoucomClientInfo = (streams: ProviderStreams): ProviderStreams => ({
   stream: (model, context, options) => streams.stream(model, context, withClientInfo(options)),
   streamSimple: (model, context, options) => streams.streamSimple(model, context, withClientInfo(options)),
 })
-
-const credentialKey = (context: RefreshModelsContext) =>
-  context.credential?.type === 'oauth' ? context.credential.access : context.credential?.key
-
-// Pi's agent directory, where it keeps auth.json, models.json, and models-store.json. Expands
-// `~` the way Pi does for PI_CODING_AGENT_DIR.
-const agentDir = () => {
-  const dir = process.env.PI_CODING_AGENT_DIR
-  if (!dir) return join(homedir(), '.pi', 'agent')
-  if (dir === '~') return homedir()
-  return dir.startsWith('~/') ? join(homedir(), dir.slice(2)) : dir
-}
 
 // Pi's models.json allows `//` comments, trailing commas, and a BOM; strip them as Pi does,
 // leaving string contents (such as URLs) untouched.
@@ -191,22 +171,15 @@ const parseJsonc = (text: string): unknown =>
 
 const readJson = (file: string): unknown => {
   try {
-    return parseJsonc(readFileSync(join(agentDir(), file), 'utf8'))
+    return parseJsonc(readFileSync(join(getAgentDir(), file), 'utf8'))
   } catch {
     return undefined
   }
 }
 
-/**
- * A short one-way fingerprint of an API key, saved with each result so a result is only reused
- * for the key it was checked with. The key itself is never written.
- *
- * @param key - the You.com API key.
- * @returns a 16-character hex fingerprint.
- *
- * @public
- */
-export const keyFingerprint = (key: string) => createHash('sha256').update(key).digest('hex').slice(0, 16)
+// A short one-way fingerprint of an API key, saved with each result so a result is only reused
+// for the key it was checked with. The key itself is never written.
+const keyFingerprint = (key: string) => createHash('sha256').update(key).digest('hex').slice(0, 16)
 
 /**
  * Whether Pi's model store holds a You.com result for this key that the first-start check can
@@ -229,8 +202,8 @@ const hasSavedResult = (key: string) => {
  * `YDC_API_KEY`.
  */
 const resolveKey = () => {
-  const saved = (readJson('auth.json') as { youcom?: { type?: unknown; key?: unknown } } | undefined)?.youcom
-  return saved?.type === 'api_key' && typeof saved.key === 'string' && saved.key ? saved.key : process.env[API_KEY_ENV]
+  const saved = readStoredCredential(PROVIDER_ID)
+  return (saved?.type === 'api_key' && saved.key) || process.env[API_KEY_ENV]
 }
 
 /** The base URL, honoring a `providers.youcom.baseUrl` override in Pi's models.json. */
@@ -276,13 +249,13 @@ export const youcomProvider = (
     })
 
   return {
-    id: 'youcom',
+    id: PROVIDER_ID,
     name: 'You.com',
     baseUrl: BASE_URL,
     auth: { apiKey: envApiKeyAuth('You.com API key', [API_KEY_ENV]) },
     getModels: () => models,
     refreshModels: async (context) => {
-      const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === 'youcom')
+      const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === PROVIDER_ID)
       if (unsaved) {
         // The load-time check ran because no result, or only an expired one, was saved.
         if (!(await publish(context, unsaved, options.initialKey))) return
@@ -297,7 +270,8 @@ export const youcomProvider = (
       }
       const baseUrl = context.baseUrl ?? BASE_URL
       if (context.allowNetwork) {
-        const key = credentialKey(context)
+        // The provider has only API-key auth, so Pi never passes an OAuth credential here.
+        const key = context.credential?.type === 'api_key' ? context.credential.key : undefined
         if (!key || context.signal.aborted) return
         await publish(context, await fetchYoucomModels(key, baseUrl, context.signal), key)
       }

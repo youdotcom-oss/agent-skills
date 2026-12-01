@@ -73,9 +73,8 @@ To route through a proxy, set the base URL in Pi's `models.json`:
 }
 ```
 
-The provider needs a Pi version with native extension providers (1.x). On
-omp, whose extension API has no provider-object form of `registerProvider`,
-only the skills and MCP tools load.
+The provider needs Pi 1.2 or later. On omp, whose extension API has no
+provider-object form of `registerProvider`, only the skills and MCP tools load.
 
 ## Auth
 
