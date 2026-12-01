@@ -48,6 +48,10 @@ pi --model youcom/kimi-k3.1-pro
 pi --list-models youcom
 ```
 
+`--api-key` also works when `--model` names a You.com model, for example
+`pi --api-key <key> --model youcom/kimi-k3.1-pro`. The key is checked like a
+saved one and takes precedence over it.
+
 The package lists the models on that page. You.com models appear only after
 `GET /v1/models` confirms your key may use them. A key without inference access
 lists no You.com models, so Pi never selects one by default and your current
@@ -74,8 +78,10 @@ To route through a proxy, set the base URL in Pi's `models.json`:
 }
 ```
 
-The provider needs Pi 1.2 or later. On omp, whose extension API has no
-provider-object form of `registerProvider`, only the skills and MCP tools load.
+The provider needs Pi 1.2 or later. If it can't load, for example on an
+incompatible Pi, Pi shows a warning at startup and the skills and MCP tools
+still load. On omp, whose extension API has no provider-object form of
+`registerProvider`, only the skills and MCP tools load.
 
 ## Auth
 

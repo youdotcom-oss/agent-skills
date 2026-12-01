@@ -215,6 +215,41 @@ describe('inference provider registration', () => {
 
     expect(providers.map((provider) => provider.id)).toEqual(['youcom'])
   })
+
+  test('a provider that fails to register keeps the MCP servers, skills, and host context', async () => {
+    // Pi discards an extension whose factory throws, with every registration it made.
+    const { pi, events, servers } = createPiMock()
+    pi.registerProvider.mockImplementation(() => {
+      throw new Error('incompatible Pi')
+    })
+    const plugin = await loadExtension()
+
+    await plugin(pi)
+
+    expect(servers).toHaveLength(6)
+    expect(events.map((e) => e.eventName)).toEqual(
+      expect.arrayContaining(['before_agent_start', 'resources_discover', 'session_start']),
+    )
+    const notify = mock()
+    const sessionStart = events.find((e) => e.eventName === 'session_start')?.handler
+    for (const reason of ['startup', 'new', 'resume', 'fork', 'reload']) {
+      await sessionStart?.({ type: 'session_start', reason }, { ui: { notify } })
+    }
+    // Once per extension load: on startup or /reload, not on every session switch.
+    expect(notify.mock.calls).toEqual([
+      [expect.stringContaining('incompatible Pi'), 'warning'],
+      [expect.stringContaining('incompatible Pi'), 'warning'],
+    ])
+  })
+
+  test('reports nothing at session start when the provider registers', async () => {
+    const { pi, events } = createPiMock()
+    const plugin = await loadExtension()
+
+    await plugin(pi)
+
+    expect(events.map((e) => e.eventName)).not.toContain('session_start')
+  })
 })
 
 describe('runtimes without registerMcpServer (omp)', () => {

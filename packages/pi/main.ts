@@ -104,6 +104,8 @@ const registerHostContext = (pi: ExtensionAPI) => {
  * not a provider object, so the inference provider is skipped there too. It
  * is imported dynamically: omp's pi-ai compatibility layer lacks exports that
  * provider.ts uses, and a static import fails omp's install-time validation.
+ * A provider that fails to load is reported at session start instead of
+ * thrown, because Pi discards every registration of an extension that throws.
  *
  * @param pi - Pi extension API.
  *
@@ -122,8 +124,15 @@ export default async function youPiPlugin(pi: ExtensionAPI) {
     for (const [name, config] of serverRegistrations()) {
       pi.registerMcpServer(name, config)
     }
-    const { loadYoucomProvider } = await import('./provider.ts')
-    pi.registerProvider(await loadYoucomProvider())
+    try {
+      const { loadYoucomProvider } = await import('./provider.ts')
+      pi.registerProvider(await loadYoucomProvider())
+    } catch (error) {
+      const message = `You.com models are unavailable: ${error instanceof Error ? error.message : String(error)}`
+      pi.on('session_start', (event, ctx) => {
+        if (event.reason === 'startup' || event.reason === 'reload') ctx.ui.notify(message, 'warning')
+      })
+    }
   }
   registerHostContext(pi)
 }
