@@ -202,15 +202,15 @@ const configuredProvider = () =>
   (readJson('models.json') as { providers?: { youcom?: { baseUrl?: unknown; apiKey?: unknown } } } | undefined)
     ?.providers?.youcom
 
-// A models.json value with `$NAME` / `${NAME}` environment references resolved, as Pi does.
+// A models.json or auth.json value with `$NAME` / `${NAME}` references resolved, as Pi does.
 // `$$` and `$!` are a literal `$` and `!`. Undefined when a referenced variable is unset.
-const resolveConfigValue = (value: string) => {
+const resolveConfigValue = (value: string, env?: Record<string, string>) => {
   let missing = false
   const resolved = value.replace(
     /\$(\$|!|\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
     (_match, token, braced, bare) => {
       if (token === '$' || token === '!') return token
-      const envValue = process.env[braced ?? bare]
+      const envValue = env?.[braced ?? bare] || process.env[braced ?? bare]
       if (!envValue) missing = true
       return envValue ?? ''
     },
@@ -225,7 +225,9 @@ const resolveConfigValue = (value: string) => {
  */
 const resolveKey = () => {
   const saved = readStoredCredential(PROVIDER_ID)
-  if (saved?.type === 'api_key' && saved.key) return saved.key
+  if (saved?.type === 'api_key' && saved.key) {
+    return saved.key.startsWith('!') ? undefined : resolveConfigValue(saved.key, saved.env)
+  }
   const configured = configuredProvider()?.apiKey
   if (typeof configured === 'string' && configured) {
     return configured.startsWith('!') ? undefined : resolveConfigValue(configured)
@@ -249,7 +251,7 @@ const configuredBaseUrl = () => {
  * print-mode starts.
  *
  * @param options - `initialModels` seeds the list before the first refresh, and `initialKey`
- *   is the key that list was checked with; see {@link loadYoucomProvider}.
+ *   identifies the current key for saved-list reuse; see {@link loadYoucomProvider}.
  * @returns the provider to pass to `pi.registerProvider()`.
  *
  * @public
@@ -281,6 +283,10 @@ export const youcomProvider = (
     auth: { apiKey: envApiKeyAuth('You.com API key', [API_KEY_ENV]) },
     getModels: () => models,
     refreshModels: async (context) => {
+      const key = context.credential?.type === 'api_key' ? context.credential.key : undefined
+      const resultKey = key || options.initialKey
+      const storedForAnotherKey =
+        !!resultKey && !!context.stored?.etag && context.stored.etag !== keyFingerprint(resultKey)
       const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === PROVIDER_ID)
       if (unsaved) {
         // The load-time check ran because no result, or only an expired one, was saved.
@@ -289,7 +295,7 @@ export const youcomProvider = (
       } else if (stored) {
         const restored = await context.publish({
           update: () => {
-            models = stored
+            models = storedForAnotherKey ? [] : stored
           },
         })
         if (!restored) return
@@ -297,7 +303,6 @@ export const youcomProvider = (
       const baseUrl = context.baseUrl ?? BASE_URL
       if (context.allowNetwork) {
         // The provider has only API-key auth, so Pi never passes an OAuth credential here.
-        const key = context.credential?.type === 'api_key' ? context.credential.key : undefined
         if (!key || context.signal.aborted) return
         await publish(context, await fetchYoucomModels(key, baseUrl, context.signal), key)
       }
@@ -322,7 +327,9 @@ export const youcomProvider = (
  */
 export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
   const key = resolveKey()
-  if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youcomProvider()
+  if (!key || process.env.PI_OFFLINE !== undefined || hasSavedResult(key)) {
+    return youcomProvider({ initialKey: key })
+  }
   // Never block or fail startup: on a network error the background network refresh retries.
   const initialModels = await fetchYoucomModels(
     key,

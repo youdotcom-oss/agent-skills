@@ -446,6 +446,26 @@ describe('loadYoucomProvider (first run)', () => {
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-logged-in')
   })
 
+  test('resolves an environment reference in a key saved with /login, as Pi does', async () => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    writeAgentFile('auth.json', {
+      youcom: { type: 'api_key', key: '$MY_YOUCOM_KEY', env: { MY_YOUCOM_KEY: 'ydc-from-auth-env' } },
+    })
+
+    await loadYoucomProvider()
+
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-from-auth-env')
+  })
+
+  test('never runs or sends a !command key saved in auth.json at load', async () => {
+    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+    process.env.YDC_API_KEY = 'ydc-env'
+    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: '!touch /tmp/should-not-run' } })
+
+    expect((await loadYoucomProvider()).getModels()).toEqual([])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   test('prefers a key saved with /login over YDC_API_KEY, as Pi does', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
@@ -459,7 +479,7 @@ describe('loadYoucomProvider (first run)', () => {
   test.each([
     ['a literal key', 'ydc-in-models-json', {}],
     ['an environment variable reference', '$MY_YOUCOM_KEY', { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
-    ['a braced reference', 'pre-${MY_YOUCOM_KEY}', { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
+    ['a braced reference', `pre-\${MY_YOUCOM_KEY}`, { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
   ])("uses an apiKey from Pi's models.json: %s", async (_label, apiKey, env) => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     Object.assign(process.env, env)
@@ -529,6 +549,7 @@ describe('loadYoucomProvider (first run)', () => {
   test.each<[string, Record<string, string>, SavedStore]>([
     ['no key', {}, () => undefined],
     ['PI_OFFLINE', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '1' }, () => undefined],
+    ['PI_OFFLINE with an empty value', { YDC_API_KEY: 'ydc-env', PI_OFFLINE: '' }, () => undefined],
     [
       'a saved list for the same key',
       { YDC_API_KEY: 'ydc-env' },
@@ -566,6 +587,20 @@ describe('loadYoucomProvider (first run)', () => {
     const saved = publications.at(-1)?.persist
     expect(saved).toMatchObject({ models: [], etag: (await savedEntryFor('ydc-env', [], 0)).etag })
     expect((saved as { checkedAt: number }).checkedAt).toBeGreaterThan(expired.checkedAt)
+  })
+
+  test("does not restore another key's saved list when its recheck fails", async () => {
+    const previous = await savedEntryFor('ydc-old-inference', ['kimi-k3'], Date.now())
+    writeAgentFile('models-store.json', { youcom: previous })
+    spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    process.env.YDC_API_KEY = 'ydc-new-key'
+
+    const provider = await loadYoucomProvider()
+    const { context } = refreshContext({ allowNetwork: false })
+    context.stored = previous
+    await provider.refreshModels?.(context)
+
+    expect(provider.getModels()).toEqual([])
   })
 
   test.each<[string, SavedStore]>([
