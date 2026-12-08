@@ -41,7 +41,7 @@ Basic web search works without an account through the free MCP profile. For full
 <!-- yarkr:install:start -->
 ## Install with Yarkr
 
-This repo is indexed on [Yarkr](https://yarkr.com/arks/youdotcom-oss/agent-skills) as the ark [youdotcom-oss/agent-skills](https://yarkr.com/arks/youdotcom-oss/agent-skills), so its skills install into Claude Code, Codex, Cursor and other agent harnesses with one command.
+This repo is indexed on [Yarkr](https://yarkr.com/arks/youdotcom-oss/agent-skills), so its skills install into Claude Code, Codex, Cursor and other agent harnesses with one command.
 
 ### CLI
 
