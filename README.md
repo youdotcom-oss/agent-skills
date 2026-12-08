@@ -60,8 +60,6 @@ npx yarkr-cli add skill:youdotcom-oss/agent-skills/you-finance
 npx yarkr-cli add skill:youdotcom-oss/agent-skills/you-discover
 ```
 
-No Node.js? `curl -fsSL https://yarkr.com/install.sh | sh` (macOS, Linux) or `irm https://yarkr.com/install.ps1 | iex` (Windows PowerShell) installs `yarkr` as a standalone binary; then type `yarkr` in place of `npx yarkr-cli`.
-
 ### MCP
 
 Connect your agent to the ark over MCP:
