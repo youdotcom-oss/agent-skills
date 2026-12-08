@@ -54,9 +54,10 @@ npx yarkr-cli sync youdotcom-oss/agent-skills
 Or add individual skills:
 
 ```bash
-npx yarkr-cli add skill:youdotcom-oss/agent-skills/grill-me
-npx yarkr-cli add skill:youdotcom-oss/agent-skills/karpathy-guidelines
-npx yarkr-cli add skill:youdotcom-oss/agent-skills/tdd
+npx yarkr-cli add skill:youdotcom-oss/agent-skills/you-web
+npx yarkr-cli add skill:youdotcom-oss/agent-skills/you-research
+npx yarkr-cli add skill:youdotcom-oss/agent-skills/you-finance
+npx yarkr-cli add skill:youdotcom-oss/agent-skills/you-discover
 ```
 
 No Node.js? `curl -fsSL https://yarkr.com/install.sh | sh` (macOS, Linux) or `irm https://yarkr.com/install.ps1 | iex` (Windows PowerShell) installs `yarkr` as a standalone binary; then type `yarkr` in place of `npx yarkr-cli`.
