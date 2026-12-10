@@ -44,8 +44,8 @@ describe('YOUCOM_MCP_SERVERS', () => {
   test('lists the four You.com MCP servers with the right auth requirement', () => {
     // The keyed `you` server is not mounted: its you-search/you-contents
     // duplicate the ctx.web providers (searchProvider/fetchProvider: youcom).
-    // The `you-discover` profile keeps discovery available keyless without
-    // mounting a duplicate keyless you-search.
+    // The free endpoint, narrowed to you-discover, keeps discovery available
+    // keyless without mounting a duplicate keyless you-search.
     expect(YOUCOM_MCP_SERVERS.map((server) => [server.serverName, server.authenticated])).toEqual([
       ['you-discover', false],
       ['you-finance', true],
@@ -54,8 +54,8 @@ describe('YOUCOM_MCP_SERVERS', () => {
     ])
   })
 
-  test('mounts discovery from its dedicated keyless profile', () => {
-    expect(findServer('you-discover').url).toBe('https://api.you.com/mcp?profile=discover')
+  test('mounts discovery keyless from the free endpoint', () => {
+    expect(findServer('you-discover').url).toBe('https://api.you.com/mcp/free?tools=you-discover')
   })
 })
 

@@ -17,7 +17,7 @@
       "interface": {
         "displayName": "You.com",
         "shortDescription": "Web search with citations",
-        "longDescription": "Search the web and read public pages with You.com to answer questions with source citations. For people researching current information and comparing sources. Requires a You.com connection; account access and usage limits apply. This package includes the you-web skill and the main You.com MCP endpoint. Dedicated finance, managed research, free-profile, and integration-discovery workflows are not bundled.",
+        "longDescription": "Search the web and read public pages with You.com to answer questions with source citations. For people researching current information and comparing sources. Requires a You.com connection; account access and usage limits apply. This package includes the you-web skill and the main You.com MCP endpoint. Dedicated finance, managed research, free-endpoint, and integration-discovery workflows are not bundled.",
         "developerName": "You.com",
         "category": "Productivity",
         "capabilities": ["Web search", "Read public web pages"],

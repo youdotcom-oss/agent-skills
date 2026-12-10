@@ -1,4 +1,4 @@
-# Free profile (no auth)
+# Free endpoint (no auth)
 
 On-demand reference for running You.com web search and fetch for free, when the environment has no `YDC_API_KEY` and no OAuth sign-in. It is keyless and rate-limited.
 
@@ -14,25 +14,27 @@ Request the user's approval before installing, connecting, or changing MCP confi
 
 ## Degraded tool surface
 
-The free profile exposes `you-search` and `you-extract`. Compared to the authenticated server:
+The free endpoint exposes `you-search`, `you-extract`, and `you-discover`. Compared to the authenticated server, `you-search` is constrained:
 
-- No full-page `extraction` / livecrawl on `you-search` — do not pass `extraction: "full_page"`; use the default highlights/snippets behavior.
-- No `knowledge: "core"` parameter — licensed knowledge answers are unavailable.
+- Accepted parameters are exactly `query`, `count`, `freshness`, and `highlights` (boolean). `highlights: false` (default) returns plain snippets; `highlights: true` returns highlighted passages.
+- There is no `extraction` parameter (no full-page or livecrawl on search) and no `knowledge` — licensed knowledge answers are forced off.
+- Unknown parameters are silently stripped, not rejected, so an unsupported or misspelled field falls back to default behavior instead of erroring.
+
+`you-extract` is `url`-only on the free endpoint: the server drops `formats`, `extraction_source`, `timeout`, and `parse_effort`. Send only `url`; it returns Markdown by default.
 
 ## Pipeline deltas against this skill
 
-`you-extract` is available on the free profile, so the "always read at least one page before answering" rule still applies. On the free profile these rules change:
+`you-extract` is available on the free endpoint, so the "always read at least one page before answering" rule still applies. On the free endpoint these rules change:
 
-- Read full pages with `you-extract` instead of search-time full-page extraction. Send only `url`; the server drops `formats`, `extraction_source`, `timeout`, and `parse_effort` on keyless calls.
-- Skip `knowledge: "core"`; answer factual questions from read pages.
+- Triage with `you-search` snippets, or set `highlights: true` for query-relevant passages; neither counts as reading.
+- Read full pages with `you-extract`, sending only `url`.
+- Do not pass `knowledge` or `extraction` on search — both are unavailable and silently stripped.
 - If the connected server exposes `you-search` but not `you-extract`, snippets and highlights become the primary evidence. Say so in the answer and mark snippet-based claims as lower confidence.
-- If the task genuinely needs cited research synthesis or finance data, tell the user that the free profile cannot satisfy it and suggest enabling `YDC_API_KEY` or OAuth for the full server.
+- If the task genuinely needs cited research synthesis or finance data, tell the user that the free endpoint cannot satisfy it and suggest enabling `YDC_API_KEY` or OAuth for the full server.
 
-## Payment challenges
+## Machine payments
 
-Paid reads are not available on the free profile. With an MPP/x402-aware client, switch to the full endpoint (`https://api.you.com/mcp`) and read with `you-contents` (`urls` array); `you-extract` is not payment-capable yet, so a payment call to it is challenged rather than forwarded. The full connect, call, and retry path is in the [paid URL reads reference](payment-contents.md).
-
-If an x402-aware MCP client receives an HTTP `402` with a `payment-required` header, treat it as a payment challenge, not a tool failure. Let the MCP client handle external payment and retry with `Authorization: Payment ...`, `x-payment`, or `payment-signature` headers when supported.
+The free endpoint takes no payment, and neither does any other MCP endpoint. Keyless pay-per-request is a REST-only path (x402/MPP); see the `you-discover` skill's machine payments reference.
 
 ## Safety
 

@@ -32,7 +32,7 @@ Research NVIDIA's latest earnings and cite the numbers.
 /plugin install you@you-com
 ```
 
-Basic web search works without an account through the free MCP profile. For full search, content extraction, research, and finance, sign in with OAuth when prompted or set an API key from [you.com/platform/api-keys](https://you.com/platform/api-keys).
+Basic web search works without an account through the free endpoint (`https://api.you.com/mcp/free`). For full search, content extraction, research, and finance, sign in with OAuth when prompted or set an API key from [you.com/platform/api-keys](https://you.com/platform/api-keys).
 
 ## What this plugin connects to
 
@@ -126,12 +126,12 @@ export YDC_API_KEY="your-api-key"
 
 Get an API key at [you.com/platform/api-keys](https://you.com/platform/api-keys).
 
-Useful tool profiles:
+Useful MCP endpoints:
 
 | Endpoint                                    | Use it for                      |
 | ------------------------------------------- | ------------------------------- |
 | `https://api.you.com/mcp`                   | Authenticated You.com MCP tools |
-| `https://api.you.com/mcp/free`              | Keyless `you-search`/`you-extract` |
+| `https://api.you.com/mcp/free`              | Keyless `you-search`/`you-extract`/`you-discover` |
 | `https://api.you.com/mcp/finance`           | Finance-only MCP setup          |
 | `https://api.you.com/mcp/research`          | Research-only MCP setup         |
 

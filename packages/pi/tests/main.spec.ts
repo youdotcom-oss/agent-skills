@@ -85,7 +85,7 @@ describe('MCP server registration', () => {
         toolExposure: { 'you-discover': 'hidden' },
       },
       'you-discover': {
-        url: 'https://api.you.com/mcp?profile=discover',
+        url: 'https://api.you.com/mcp/free?tools=you-discover',
         exposure: 'direct',
       },
       'you-docs': {
@@ -136,7 +136,7 @@ describe('bundled mcp.json generation', () => {
       you: { type: 'streamable-http', url: 'https://api.you.com/mcp' },
       'you-finance': { type: 'streamable-http', url: 'https://api.you.com/mcp/finance' },
       'you-research': { type: 'streamable-http', url: 'https://api.you.com/mcp/research' },
-      'you-discover': { type: 'streamable-http', url: 'https://api.you.com/mcp?profile=discover' },
+      'you-discover': { type: 'streamable-http', url: 'https://api.you.com/mcp/free?tools=you-discover' },
       'you-docs': { type: 'streamable-http', url: 'https://you.com/docs/_mcp/server' },
     },
   }
@@ -155,7 +155,7 @@ describe('bundled mcp.json generation', () => {
           url: 'https://api.you.com/mcp/research',
           headers: { Authorization: AUTH_COMMAND },
         },
-        'you-discover': { type: 'http', url: 'https://api.you.com/mcp?profile=discover' },
+        'you-discover': { type: 'http', url: 'https://api.you.com/mcp/free?tools=you-discover' },
         'you-docs': { type: 'http', url: 'https://you.com/docs/_mcp/server' },
         'you-free': { type: 'http', url: 'https://api.you.com/mcp/free' },
       },
@@ -218,7 +218,7 @@ describe('host context', () => {
       'https://api.you.com/mcp/finance',
       'https://api.you.com/mcp/research',
       'https://api.you.com/mcp/free',
-      'https://api.you.com/mcp?profile=discover',
+      'https://api.you.com/mcp/free?tools=you-discover',
       'https://you.com/docs/_mcp/server',
     ]) {
       expect(systemPrompt).toContain(url)

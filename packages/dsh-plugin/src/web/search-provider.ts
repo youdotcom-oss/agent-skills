@@ -23,15 +23,15 @@ export const YOUCOM_PROVIDER_ID = 'youcom'
 export const YOUCOM_DEFAULT_BASE_URL = 'https://ydc-index.io'
 
 /**
- * You.com's public, unauthenticated MCP profile, which exposes only `you-search`
- * (and `you-discover`); it does not expose `you-contents`, so there is no keyless fetch
- * equivalent. Used as the search fallback when no `apiKey` is configured. Also imported by
- * `src/index.ts` to mount the same profile as an MCP server, so the URL lives here as the
- * single source of truth rather than being duplicated.
+ * You.com's public, unauthenticated free endpoint, which exposes `you-search`,
+ * `you-extract`, and `you-discover`. Used as the search fallback when no `apiKey` is
+ * configured. Also imported by `src/index.ts` to mount the same endpoint as an MCP
+ * server, so the URL lives here as the single source of truth rather than being
+ * duplicated.
  */
 export const YOUCOM_FREE_MCP_URL = 'https://api.you.com/mcp/free'
 
-/** The tool name this provider calls on the free MCP profile. */
+/** The tool name this provider calls on the free endpoint. */
 const FREE_SEARCH_TOOL_NAME = 'you-search'
 
 /** Fixed JSON-RPC request id: each call is one independent HTTP request, never multiplexed. */
@@ -282,10 +282,10 @@ export class YouComSearchProvider implements WebSearchProvider {
   }
 
   /**
-   * Keyless fallback: calls `you-search` on You.com's public, unauthenticated MCP profile
+   * Keyless fallback: calls `you-search` on You.com's public, unauthenticated free endpoint
    * (an anonymous, rate-limited `tools/call`, SSE-framed) instead of the keyed REST endpoint.
-   * There is no keyless fetch equivalent — that profile does not expose `you-contents` — so
-   * `YouComFetchProvider` stays key-gated.
+   * MINIMAL: `YouComFetchProvider` stays key-gated even though the free endpoint now exposes
+   * `you-extract`; wiring a keyless fetch path is a separate upgrade.
    *
    * The bare `tools/call` (no `initialize` handshake) relies on observed, undocumented server
    * behavior rather than a published contract. If the free profile ever requires session

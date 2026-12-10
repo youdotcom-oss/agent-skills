@@ -28,7 +28,7 @@ If you prefer an API key, get one at [you.com/platform/api-keys](https://you.com
 
 Every bundled server is enabled by default. If you only want keyless web tools, add `https://api.you.com/mcp/free` (`you-search`, `you-extract`, `you-discover`; no key required; rate limited) as a custom remote server in your personal [Antigravity MCP configuration](https://antigravity.google/docs/mcp) and disable the bundled authenticated servers in Antigravity's MCP manager.
 
-If you connect with an MPP/x402-aware MCP client instead of signing in, paid URL reads use `you-contents` — not `you-extract`. `you-extract` is not payment-capable yet, so a payment call to it is challenged rather than forwarded. Stay on `https://api.you.com/mcp` (not the free endpoint, which has no `you-contents`), keep `you-contents` in the tool list if you filter tools (for example `?tools=you-search,you-contents`), and read with a `urls` array. On an HTTP `402` with a `payment-required` header, let the client settle payment and retry the same call with `Authorization: Payment ...`, `x-payment`, or `payment-signature` headers. The server labels `you-contents` deprecated in favour of `you-extract`; that steer applies to free and signed-in reads, and on this payment path the `you-contents` result stands. `you-extract` remains the single-URL tool for free or authenticated reads.
+Keyless pay-per-request is not available over MCP: no MCP endpoint accepts payment. If you need x402/MPP machine payments, call the You.com REST API directly instead of any MCP endpoint.
 
 ## Try it
 

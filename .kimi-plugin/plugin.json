@@ -1,7 +1,7 @@
 {
   "name": "you",
   "version": "0.9.0",
-  "description": "You.com skills for search, contents, research, finance, and integration discovery with MCP, ARD, API-key, OAuth, and MPP/x402 payment guidance.",
+  "description": "You.com skills for search, contents, research, finance, and integration discovery with MCP, ARD, API-key, and OAuth guidance.",
   "keywords": [
     "you.com",
     "kimi-code",
@@ -13,9 +13,7 @@
     "finance",
     "citations",
     "ard",
-    "ai-catalog",
-    "x402",
-    "mpp"
+    "ai-catalog"
   ],
   "author": {
     "name": "You.com",
@@ -36,13 +34,13 @@
       "url": "https://api.you.com/mcp/research"
     },
     "you-discover": {
-      "url": "https://api.you.com/mcp?profile=discover"
+      "url": "https://api.you.com/mcp/free?tools=you-discover"
     }
   },
   "interface": {
     "displayName": "You.com",
     "shortDescription": "You.com web search, research, finance, and discovery skills",
-    "longDescription": "Use You.com skills for current web search, URL content extraction, cited research, finance-specific answers, and integration discovery. The skills guide agents through free, API-key, OAuth, and MPP/x402 access paths, and the plugin bundles MCP server configs for the default, finance, research, and discover endpoints.",
+    "longDescription": "Use You.com skills for current web search, URL content extraction, cited research, finance-specific answers, and integration discovery. The skills guide agents through free-endpoint, API-key, and OAuth access paths, and the plugin bundles MCP server configs for the default, finance, research, and discover endpoints.",
     "developerName": "You.com",
     "websiteURL": "https://you.com"
   }

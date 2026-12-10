@@ -43,15 +43,15 @@ safely.
 ## Web search
 
 OpenCode's built-in `websearch` tool is removed for plugin users. Agents use
-`you-search` with its full parameter descriptions and `you-contents` to read
+`you-search` with its full parameter descriptions and `you-extract` to read
 selected pages. The `websearch.provider` setting does not affect these MCP calls.
 
-Authenticated You.com connections provide `you-search` and `you-contents`.
+Authenticated You.com connections provide `you-search` and `you-extract`.
 The plugin tells agents to prefer the authenticated `you` server over
-`you-free`, and `you-contents` over `webfetch`, when they are available.
-Keyless users get `you-search` through the free MCP profile, which does not
-include `you-contents`. OpenCode's built-in `webfetch` stays available for
-direct page reads and when free-profile search is unavailable.
+`you-free`, and `you-extract` over `webfetch`, when they are available.
+Keyless users get `you-search` and `you-extract` through the free endpoint.
+OpenCode's built-in `webfetch` stays available for direct page reads and when
+free-endpoint tools are unavailable.
 
 ## Auth
 

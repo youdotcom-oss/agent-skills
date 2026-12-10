@@ -14,7 +14,7 @@
     },
     "you-discover": {
       "type": "http",
-      "url": "https://api.you.com/mcp?profile=discover"
+      "url": "https://api.you.com/mcp/free?tools=you-discover"
     }
   }
 }
