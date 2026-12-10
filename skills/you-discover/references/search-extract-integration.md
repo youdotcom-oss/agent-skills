@@ -71,7 +71,7 @@ The host does not need a separate MCP proxy to restrict the model: filter the sc
 | Field | Baseline | Rule |
 | --- | --- | --- |
 | `knowledge` | `"core"` | Licensed results on. A string, never boolean `true`. For MCP, set explicitly and check the discovered schema before relying on omission. |
-| `count` | 30 | Maximum per web/news section, not a total. Lower it for fan-out. Raw REST defaults to 10. |
+| `count` | 30 | Maximum number of search results to retrieve. Lower it for fan-out. Raw REST defaults to 10. |
 | `extraction` | `"highlights"` | MCP string form; REST needs the nested object in §6. Raw REST without extraction returns snippets. |
 | `language` | `"EN"` fallback | Apply after operator mapping; an explicit override only when language is fixed by policy. |
 | `freshness` | Omit | Set for time-sensitive searches: `day`, `week`, `month`, `year`, or `YYYY-MM-DDtoYYYY-MM-DD`. The broader window wins when query text also specifies a timeframe. |
