@@ -1,0 +1,78 @@
+name: Feature request
+description: Suggest a skill change, new host support, or documentation improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Describe the problem first — what are you trying to do that the current skills or packages don't cover?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: What kind of change is this?
+      options:
+        - New or changed skill behavior
+        - New host or plugin support
+        - MCP server configuration
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill (if applicable)
+      options:
+        - you-web (search and page reading)
+        - you-research (multi-source research)
+        - you-finance (finance answers)
+        - you-discover (integration planning)
+        - New skill
+        - Not skill-specific
+    validations:
+      required: false
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Host or plugin (if applicable)
+      options:
+        - Pi (@youdotcom-oss/pi)
+        - OpenCode (@youdotcom-oss/opencode)
+        - OpenClaw (@youdotcom-oss/openclaw)
+        - DeepSeek Harness (@youdotcom-oss/dsh-plugin)
+        - Strands Agents (Python)
+        - Strands Agents (TypeScript)
+        - Claude Code
+        - Codex
+        - Cursor
+        - Kimi Code
+        - Grok Build
+        - Antigravity
+        - GitHub Copilot CLI
+        - All / not host-specific
+        - Other / not sure
+    validations:
+      required: false
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and why don't the current skills or packages cover it?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or other approaches you've weighed.
+    validations:
+      required: false
