@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { ompMcpJson } from '../scripts/build.ts'
 
 type McpServerConfig = Record<string, unknown>
@@ -18,6 +21,7 @@ const hasGeneratedMcpJson = await generatedMcpJson.exists()
 const createPiMock = () => {
   const events: RegisteredEvent[] = []
   const servers: [string, McpServerConfig][] = []
+  const providers: { id: string }[] = []
 
   return {
     events,
@@ -28,12 +32,38 @@ const createPiMock = () => {
       registerMcpServer: mock((name: string, config: McpServerConfig) => {
         servers.push([name, config])
       }),
+      registerProvider: mock((provider: { id: string }) => {
+        providers.push(provider)
+      }),
     },
+    providers,
     servers,
   }
 }
 
 const originalApiKey = process.env.YDC_API_KEY
+// Loading the extension runs the provider's first-start access check. Offline mode and an empty
+// agent directory keep these registration tests off the network (CI sets a real YDC_API_KEY) and
+// away from the developer's own Pi config; provider.spec.ts covers the check itself. Pi's
+// getAgentDir() reads PI_CODING_AGENT_DIR, or YOUCODE_CODING_AGENT_DIR in a YouCode shell.
+const ISOLATED_ENVS = ['PI_OFFLINE', 'PI_CODING_AGENT_DIR', 'YOUCODE_CODING_AGENT_DIR'] as const
+const originalEnv = Object.fromEntries(ISOLATED_ENVS.map((name) => [name, process.env[name]]))
+const isolatedAgentDir = mkdtempSync(join(tmpdir(), 'yc-pi-main-'))
+
+beforeAll(() => {
+  process.env.PI_OFFLINE = '1'
+  process.env.PI_CODING_AGENT_DIR = isolatedAgentDir
+  process.env.YOUCODE_CODING_AGENT_DIR = isolatedAgentDir
+})
+
+afterAll(() => {
+  rmSync(isolatedAgentDir, { recursive: true, force: true })
+  for (const name of ISOLATED_ENVS) {
+    const value = originalEnv[name]
+    if (value === undefined) delete process.env[name]
+    else process.env[name] = value
+  }
+})
 
 afterEach(() => {
   if (originalApiKey === undefined) delete process.env.YDC_API_KEY
@@ -177,6 +207,51 @@ describe('bundled mcp.json generation', () => {
   )
 })
 
+describe('inference provider registration', () => {
+  test('registers the You.com provider', async () => {
+    const { pi, providers } = createPiMock()
+    const plugin = await loadExtension()
+    await plugin(pi)
+
+    expect(providers.map((provider) => provider.id)).toEqual(['youcom'])
+  })
+
+  test('a provider that fails to register keeps the MCP servers, skills, and host context', async () => {
+    // Pi discards an extension whose factory throws, with every registration it made.
+    const { pi, events, servers } = createPiMock()
+    pi.registerProvider.mockImplementation(() => {
+      throw new Error('incompatible Pi')
+    })
+    const plugin = await loadExtension()
+
+    await plugin(pi)
+
+    expect(servers).toHaveLength(6)
+    expect(events.map((e) => e.eventName)).toEqual(
+      expect.arrayContaining(['before_agent_start', 'resources_discover', 'session_start']),
+    )
+    const notify = mock()
+    const sessionStart = events.find((e) => e.eventName === 'session_start')?.handler
+    for (const reason of ['startup', 'new', 'resume', 'fork', 'reload']) {
+      await sessionStart?.({ type: 'session_start', reason }, { ui: { notify } })
+    }
+    // Once per extension load: on startup or /reload, not on every session switch.
+    expect(notify.mock.calls).toEqual([
+      [expect.stringContaining('incompatible Pi'), 'warning'],
+      [expect.stringContaining('incompatible Pi'), 'warning'],
+    ])
+  })
+
+  test('reports nothing at session start when the provider registers', async () => {
+    const { pi, events } = createPiMock()
+    const plugin = await loadExtension()
+
+    await plugin(pi)
+
+    expect(events.map((e) => e.eventName)).not.toContain('session_start')
+  })
+})
+
 describe('runtimes without registerMcpServer (omp)', () => {
   test('loads without throwing and still registers skills and host context', async () => {
     const { pi, events } = createPiMock()
@@ -185,6 +260,22 @@ describe('runtimes without registerMcpServer (omp)', () => {
     await plugin({ on: pi.on })
 
     expect(events.map((e) => e.eventName).sort()).toEqual(['before_agent_start', 'resources_discover'])
+  })
+
+  test('does not import provider.ts statically, since omp lacks pi-ai exports it uses', async () => {
+    // omp validates extensions at install time; a static import of provider.ts fails there with
+    // "Export named 'envApiKeyAuth' not found" before the runtime check can skip the provider.
+    const source = await Bun.file(new URL('../main.ts', import.meta.url)).text()
+    expect(source).not.toMatch(/^import[^\n]*['"]\.\/provider(\.ts)?['"]/m)
+  })
+
+  test('skips the inference provider, since omp has no provider-object form of registerProvider', async () => {
+    const { pi, providers } = createPiMock()
+    const plugin = await loadExtension()
+
+    await plugin({ on: pi.on, registerProvider: pi.registerProvider })
+
+    expect(providers).toEqual([])
   })
 })
 
