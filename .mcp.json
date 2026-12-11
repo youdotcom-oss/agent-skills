@@ -12,6 +12,10 @@
       "type": "http",
       "url": "https://api.you.com/mcp/research"
     },
+    "you-free": {
+      "type": "http",
+      "url": "https://api.you.com/mcp/free?tools=you-search,you-extract"
+    },
     "you-discover": {
       "type": "http",
       "url": "https://api.you.com/mcp/free?tools=you-discover"
