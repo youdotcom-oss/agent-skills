@@ -49,7 +49,7 @@ Build answers from read evidence, not snippets alone. Answer with citations from
 
 ## Free endpoint (no auth)
 
-If the environment has no `YDC_API_KEY` or OAuth sign-in, or if the connected server only offers search, load the [free endpoint reference](references/free.md) before searching. It covers switching the `you-web` MCP entry to the free endpoint and how this pipeline changes there.
+If the environment has no `YDC_API_KEY` or OAuth sign-in, or if the connected server only offers search, load the [free endpoint reference](references/free.md) before searching. It covers adding a separate keyless `you-free` entry (leaving the authenticated server intact) and how this pipeline changes there.
 
 ## Machine payments (no key or OAuth)
 
