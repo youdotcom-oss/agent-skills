@@ -4,7 +4,7 @@ On-demand reference for running You.com web search and fetch for free, when the 
 
 ## How to enable it
 
-Reuse the free MCP server entry named `you-free` where the host bundles one (the Pi package, root `mcp.json`/`.mcp.json`, Kimi, and OpenClaw do; some filter it to `?tools=you-search,you-extract`). Where no free entry exists, add a separate `you-free` entry instead of repointing the authenticated `you` server, which would drop the keyed tools:
+Reuse the free MCP server entry named `you-free` where the host bundles one (the Pi package, root `mcp.json`/`.mcp.json`, Kimi, and OpenClaw do). Where no free entry exists, add a separate `you-free` server at `https://api.you.com/mcp/free` instead of repointing the authenticated `you` server, which would drop the keyed tools:
 
 ```json
 { "you-free": { "url": "https://api.you.com/mcp/free" } }

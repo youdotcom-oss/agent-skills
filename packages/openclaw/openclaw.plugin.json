@@ -19,7 +19,7 @@
     },
     "you-free": {
       "transport": "streamable-http",
-      "url": "https://api.you.com/mcp/free?tools=you-search,you-extract"
+      "url": "https://api.you.com/mcp/free"
     },
     "you-discover": {
       "transport": "streamable-http",

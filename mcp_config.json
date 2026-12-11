@@ -9,6 +9,9 @@
     "Finance Research": {
       "serverUrl": "https://api.you.com/mcp/finance"
     },
+    "Web search and fetch (keyless free)": {
+      "serverUrl": "https://api.you.com/mcp/free"
+    },
     "API Documentation search": {
       "serverUrl": "https://you.com/docs/_mcp/server"
     }

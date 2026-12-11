@@ -15,7 +15,7 @@
     },
     "you-free": {
       "type": "streamable-http",
-      "url": "https://api.you.com/mcp/free?tools=you-search,you-extract"
+      "url": "https://api.you.com/mcp/free"
     },
     "you-discover": {
       "type": "streamable-http",
