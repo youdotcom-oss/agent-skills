@@ -36,7 +36,7 @@ Basic web search works without an account through the free endpoint (`https://ap
 
 ## What this plugin connects to
 
-The plugin contains skills and remote MCP server configs. On Claude Code it also ships a `PreToolUse` hook that steers `WebSearch`/`WebFetch` to the equivalent You.com tools; it starts no local MCP servers or scripts. When a skill runs, Claude sends your search queries, the URLs you ask it to read, and research or finance questions to You.com's MCP servers:
+The plugin contains skills and remote MCP server configs. On Claude Code it also ships a `PreToolUse` hook that steers `WebSearch`/`WebFetch` to the equivalent You.com tools; the hook only runs a local `echo` that returns that steer, and the plugin starts no local MCP servers. When a skill runs, Claude sends your search queries, the URLs you ask it to read, and research or finance questions to You.com's MCP servers:
 
 - `https://api.you.com/mcp` (search, contents, discovery; `https://api.you.com/mcp/free` for keyless search and fetch)
 - `https://api.you.com/mcp/research` (research)
