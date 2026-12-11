@@ -75,7 +75,7 @@ const HOST_CONTEXT = [
   'You.com tools come from MCP servers registered by the @youdotcom-oss/pi package (extension registration on Pi, the build-generated mcp.json on omp); tools are named `mcp__<server>__<tool>`.',
   '',
   'Servers:',
-  '- `you` (YDC_API_KEY or OAuth): https://api.you.com/mcp — you-search, you-contents, you-balance, you-discover',
+  '- `you` (YDC_API_KEY or OAuth): https://api.you.com/mcp — you-search, you-extract, you-balance, you-discover',
   '- `you-finance` (YDC_API_KEY or OAuth): https://api.you.com/mcp/finance — you-finance',
   '- `you-research` (YDC_API_KEY or OAuth): https://api.you.com/mcp/research — you-research',
   '- `you-free` (no auth): https://api.you.com/mcp/free — you-search, you-extract, you-discover',

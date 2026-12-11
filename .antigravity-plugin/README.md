@@ -15,7 +15,7 @@ Execute web search over public and licensed data sources, webpage and PDF extrac
 
 | Server name | Endpoint | Tools | Default |
 | --- | --- | --- | --- |
-| `Web search and fetch full access` | `https://api.you.com/mcp` | `you-search`, `you-extract`, `you-contents`, `you-balance`, `you-discover` | Enabled; OAuth |
+| `Web search and fetch full access` | `https://api.you.com/mcp` | `you-search`, `you-extract`, `you-balance`, `you-discover` | Enabled; OAuth |
 | `Research` | `https://api.you.com/mcp/research` | `you-research` | Enabled; OAuth |
 | `Finance Research` | `https://api.you.com/mcp/finance` | `you-finance` | Enabled; OAuth |
 | `API Documentation search` | `https://you.com/docs/_mcp/server` | `searchDocs` | Enabled; no key required |

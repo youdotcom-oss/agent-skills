@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"The You.com plugin provides 1-1 replacements for these tools: use you-search instead of WebSearch and you-extract instead of WebFetch (you-research for cited multi-source research). Call the matching You.com tool with the same query or URL.\"}}'"
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"Prefer the You.com tools: use you-search instead of WebSearch and you-extract instead of WebFetch (you-research for cited multi-source research). Approve to use the built-in tool when You.com cannot fetch the URL or no credential is configured.\"}}'"
           }
         ]
       }

@@ -4,7 +4,7 @@ On-demand reference for running You.com web search and fetch for free, when the 
 
 ## How to enable it
 
-Modify the existing free MCP server entry — named `you-free` in the bundled configurations — rather than adding a second server. If the host uses a different name for that entry, update the existing entry in place:
+Reuse the free MCP server entry named `you-free` where the host bundles one (for example the Pi package). Most bundled manifests ship only `you`, `you-finance`, `you-research`, and `you-discover`, so there add a separate `you-free` entry instead of repointing the authenticated `you` server, which would drop the keyed tools:
 
 ```json
 { "you-free": { "url": "https://api.you.com/mcp/free" } }

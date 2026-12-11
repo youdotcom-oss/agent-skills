@@ -47,10 +47,11 @@ jobs:
           CONFIG.MODEL: "openai/qwen4-max"
           CONFIG.FALLBACK_MODELS: '["openai/glm-5.4"]'
 
-          # custom_model_max_tokens overrides the max for models LiteLLM does not
-          # know; max_model_tokens is a global ceiling that applies on top, so both
-          # must be raised or the smaller of the two wins.
-          CONFIG.MAX_MODEL_TOKENS: "1000000"
+          # custom_model_max_tokens is the model's real context window (qwen4-max
+          # and glm-5.4 are 1M). max_model_tokens clips the prompt well below that
+          # window, so the router always keeps completion headroom and large diffs
+          # still fit instead of failing with a context-length error.
+          CONFIG.MAX_MODEL_TOKENS: "500000"
           CONFIG.CUSTOM_MODEL_MAX_TOKENS: "1000000"
 
           # Router model IDs are unknown to LiteLLM, so reasoning_effort has to be
