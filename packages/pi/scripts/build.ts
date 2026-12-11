@@ -48,12 +48,11 @@ export const copySkills = async ({
 // omp discovers a package-level mcp.json inside extension packages but has
 // no pi.registerMcpServer, so the build generates packages/pi/mcp.json from
 // the repo-root mcp.json — the single source of truth for the server set.
-// omp deltas vs the root file: the `http` transport keyword, an injected
-// `you-free` entry (root consumers cannot hide the duplicate you-discover
-// tool it exposes; upstream Pi hides it via toolExposure), and `!command`
-// Authorization headers — omp sends unresolved ${...} placeholders literally,
-// so the key must be resolved by shell at connect time; an omitted header
-// falls back to Pi's OAuth flow.
+// omp deltas vs the root file: the `http` transport keyword, a defensive
+// `you-free` injection when absent (so a keyless server is always present),
+// and `!command` Authorization headers — omp sends unresolved ${...}
+// placeholders literally, so the key must be resolved by shell at connect
+// time; an omitted header falls back to Pi's OAuth flow.
 const KEYED_SERVERS = new Set(['you', 'you-finance', 'you-research'])
 const KEYLESS_SERVERS = new Set(['you-free', 'you-discover', 'you-docs'])
 const MCP_URL = 'https://api.you.com/mcp'

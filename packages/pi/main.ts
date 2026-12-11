@@ -47,16 +47,6 @@ const serverRegistrations = (): [string, McpServerRegistration][] => {
       {
         url: `${MCP_URL}/free`,
         exposure: 'direct',
-        // The free profile also exposes you-discover; the dedicated keyless
-        // you-discover server below is the canonical one.
-        toolExposure: { 'you-discover': 'hidden' },
-      },
-    ],
-    [
-      'you-discover',
-      {
-        url: `${MCP_URL}?profile=discover`,
-        exposure: 'direct',
       },
     ],
     [
@@ -75,11 +65,10 @@ const HOST_CONTEXT = [
   'You.com tools come from MCP servers registered by the @youdotcom-oss/pi package (extension registration on Pi, the build-generated mcp.json on omp); tools are named `mcp__<server>__<tool>`.',
   '',
   'Servers:',
-  '- `you` (YDC_API_KEY or OAuth): https://api.you.com/mcp — you-search, you-contents, you-balance, you-discover',
+  '- `you` (YDC_API_KEY or OAuth): https://api.you.com/mcp — you-search, you-extract, you-balance, you-discover',
   '- `you-finance` (YDC_API_KEY or OAuth): https://api.you.com/mcp/finance — you-finance',
   '- `you-research` (YDC_API_KEY or OAuth): https://api.you.com/mcp/research — you-research',
-  '- `you-free` (no auth): https://api.you.com/mcp/free — you-search',
-  '- `you-discover` (no auth): https://api.you.com/mcp?profile=discover — you-discover',
+  '- `you-free` (no auth): https://api.you.com/mcp/free — you-search, you-extract, you-discover',
   '- `you-docs` (no auth): https://you.com/docs/_mcp/server — searchDocs',
   '',
   'Manage servers with `/mcp` or `mcp.json`; a same-name `mcp.json` entry overrides the package registration.',

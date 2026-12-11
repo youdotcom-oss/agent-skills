@@ -12,9 +12,9 @@
       "type": "http",
       "url": "https://api.you.com/mcp/research"
     },
-    "you-discover": {
+    "you-free": {
       "type": "http",
-      "url": "https://api.you.com/mcp?profile=discover"
+      "url": "https://api.you.com/mcp/free"
     }
   }
 }

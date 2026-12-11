@@ -1,0 +1,78 @@
+# AI pull-request review via PR-Agent (https://github.com/The-PR-Agent/pr-agent),
+# backed by the You.com Inference Router. Replaces the Droid Auto Review workflow.
+name: PR-Agent Review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened, synchronize]
+
+# One review per PR; a new push cancels the in-flight review.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # `ready_for_review` covers draft -> ready; skip the remaining draft events.
+    # Same-repo only: fork PRs don't get repository secrets, and Dependabot PRs get
+    # only Dependabot secrets + a read-only token, so the step would fail red there.
+    # Org members only (OWNER/MEMBER): we do not accept outside contributions, so
+    # collaborators are excluded too.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["OWNER", "MEMBER"]'), github.event.pull_request.author_association) &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Run PR-Agent
+        # Pinned to the v0.51.0 release commit (immutable action pin).
+        uses: The-PR-Agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0 # v0.51.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # The You.com Inference Router is OpenAI-compatible.
+          OPENAI_KEY: ${{ secrets.YDC_API_KEY }}
+          OPENAI.API_BASE: "https://api.you.com/v1"
+
+          # qwen4-max primary, glm-5.4 fallback (both 1M-token context).
+          CONFIG.MODEL: "openai/qwen4-max"
+          CONFIG.FALLBACK_MODELS: '["openai/glm-5.4"]'
+
+          # custom_model_max_tokens is the model's real context window (qwen4-max
+          # and glm-5.4 are 1M). max_model_tokens clips the prompt well below that
+          # window, so the router always keeps completion headroom and large diffs
+          # still fit instead of failing with a context-length error.
+          CONFIG.MAX_MODEL_TOKENS: "500000"
+          CONFIG.CUSTOM_MODEL_MAX_TOKENS: "1000000"
+
+          # Router model IDs are unknown to LiteLLM, so reasoning_effort has to be
+          # opted in explicitly for each one.
+          CONFIG.REASONING_EFFORT: "high"
+          CONFIG.ADDITIONAL_REASONING_EFFORT_MODELS: '["openai/qwen4-max", "openai/glm-5.4"]'
+
+          CONFIG.OUTPUT_RUN_DETAILS: "true"
+          CONFIG.OUTPUT_RUN_COST: "true"
+
+          GITHUB_ACTION_CONFIG.AUTO_REVIEW: "true"
+          GITHUB_ACTION_CONFIG.AUTO_DESCRIBE: "true"
+          GITHUB_ACTION_CONFIG.AUTO_IMPROVE: "true"
+          GITHUB_ACTION_CONFIG.PR_ACTIONS: '["opened", "reopened", "ready_for_review"]'
+          # synchronize events are handled via push_commands; without this the
+          # runner skips them and new commits would never be re-reviewed.
+          GITHUB_ACTION_CONFIG.HANDLE_PUSH_TRIGGER: "true"
+          GITHUB_ACTION_CONFIG.PUSH_COMMANDS: '["/describe", "/review"]'
+
+          PR_REVIEWER.NUM_MAX_FINDINGS: "5"
+
+          # Codebase review conventions (see .agents/skills/review-guidelines).
+          SKILLS.ENABLED: "true"
+          SKILLS.PATHS: "['.agents/skills/review-guidelines/SKILL.md']"

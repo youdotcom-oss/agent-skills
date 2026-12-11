@@ -1,0 +1,71 @@
+name: Agent plugin request
+description: Request support for a new coding-agent host or plugin
+title: "[Plugin]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this to request support for a coding agent or host we don't package yet
+        (a new plugin manifest, host package, or skill/MCP install path).
+        Do **not** include API keys, tokens, or personal data.
+  - type: input
+    id: host
+    attributes:
+      label: Agent host
+      description: Name of the coding agent or host.
+      placeholder: Zed, Aider, Windsurf, ...
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Host documentation
+      description: Link to the host's plugin, skill, or MCP setup docs.
+      placeholder: https://...
+    validations:
+      required: true
+  - type: dropdown
+    id: mechanism
+    attributes:
+      label: How does the host extend?
+      description: Which install or configuration mechanism does it use?
+      options:
+        - Plugin marketplace
+        - Local plugin/skill directory
+        - MCP server config file
+        - npm/pip package
+        - Other / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: remote-mcp
+    attributes:
+      label: Remote MCP over HTTP?
+      description: Does it support remote (Streamable HTTP) MCP servers, or only local stdio servers?
+      options:
+        - Remote HTTP MCP supported
+        - Local stdio MCP only
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: scope
+    attributes:
+      label: What should the integration include?
+      description: Which skills (you-web, you-research, you-finance, you-discover) and MCP endpoints should it bundle?
+    validations:
+      required: true
+  - type: textarea
+    id: prior-art
+    attributes:
+      label: Prior art or community plugins
+      description: Links to existing plugins for this host, and how it discovers skills and MCP servers.
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+    validations:
+      required: false
