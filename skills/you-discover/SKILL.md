@@ -4,7 +4,7 @@ description: "Plan and build agents, apps, or harnesses with You.com Search, Ext
 compatibility: Requires network access. Uses the keyless `you-discover` and Docs MCP `searchDocs` tools plus `you-search` and `you-extract` (the keyless free endpoint suffices); full-page search extraction and licensed knowledge unlock with `YDC_API_KEY` or OAuth. No credential is required to plan.
 license: MIT
 metadata:
-  mcp_servers: '{"you-docs":{"url":"https://you.com/docs/_mcp/server"},"you-discover":{"url":"https://api.you.com/mcp/free?tools=you-discover"},"you-free":{"url":"https://api.you.com/mcp/free"}}'
+  mcp_servers: '{"you-docs":{"url":"https://you.com/docs/_mcp/server"},"you-discover":{"url":"https://api.you.com/mcp/free?tools=you-discover"},"you-free":{"url":"https://api.you.com/mcp/free?tools=you-search,you-extract"}}'
   author: youdotcom-oss
   version: 0.7.0
   category: discovery
