@@ -248,7 +248,6 @@ describe('plugin manifest', () => {
       'you-finance': { transport: 'streamable-http', url: 'https://api.you.com/mcp/finance' },
       'you-research': { transport: 'streamable-http', url: 'https://api.you.com/mcp/research' },
       'you-free': { transport: 'streamable-http', url: 'https://api.you.com/mcp/free' },
-      'you-discover': { transport: 'streamable-http', url: 'https://api.you.com/mcp/free?tools=you-discover' },
     })
   })
 })

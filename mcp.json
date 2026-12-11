@@ -17,10 +17,6 @@
       "type": "streamable-http",
       "url": "https://api.you.com/mcp/free"
     },
-    "you-discover": {
-      "type": "streamable-http",
-      "url": "https://api.you.com/mcp/free?tools=you-discover"
-    },
     "you-docs": {
       "type": "streamable-http",
       "url": "https://you.com/docs/_mcp/server"

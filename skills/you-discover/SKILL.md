@@ -4,7 +4,7 @@ description: "Plan and build agents, apps, or harnesses with You.com Search, Ext
 compatibility: Requires network access. Uses the keyless `you-discover` and Docs MCP `searchDocs` tools plus `you-search` and `you-extract` (the keyless free endpoint suffices); full-page search extraction and licensed knowledge unlock with `YDC_API_KEY` or OAuth. No credential is required to plan.
 license: MIT
 metadata:
-  mcp_servers: '{"you-docs":{"url":"https://you.com/docs/_mcp/server"},"you-discover":{"url":"https://api.you.com/mcp/free?tools=you-discover"},"you-free":{"url":"https://api.you.com/mcp/free"}}'
+  mcp_servers: '{"you-docs":{"url":"https://you.com/docs/_mcp/server"},"you-free":{"url":"https://api.you.com/mcp/free"}}'
   author: youdotcom-oss
   version: 0.7.0
   category: discovery
@@ -21,7 +21,7 @@ Do not use this skill to answer a question with web search; that belongs to the 
 
 Check for these before planning. If one is missing, name the missing server, its URL, and its auth requirement from the `metadata.mcp_servers` field above, point to the current host's MCP setup mechanism, and ask for approval — do not install, connect, or modify configuration without it.
 
-1. `you-discover`, keyless on the free endpoint — either the full `you-free` server (`https://api.you.com/mcp/free`) or narrowed to `https://api.you.com/mcp/free?tools=you-discover`. No credential required.
+1. `you-discover`, keyless via the free server (`https://api.you.com/mcp/free`). No credential required.
 2. Docs MCP `searchDocs` (`https://you.com/docs/_mcp/server`). No credential required.
 3. `you-search`, also on the keyless free endpoint (`https://api.you.com/mcp/free`). Assume at least this is available while planning.
 4. Optional upgrade: the full `you-search` and `you-discover` surface on the authenticated server (`https://api.you.com/mcp`) via `YDC_API_KEY` or OAuth.

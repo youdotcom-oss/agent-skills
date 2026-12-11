@@ -35,9 +35,6 @@
     },
     "you-free": {
       "url": "https://api.you.com/mcp/free"
-    },
-    "you-discover": {
-      "url": "https://api.you.com/mcp/free?tools=you-discover"
     }
   },
   "interface": {

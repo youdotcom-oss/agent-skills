@@ -15,10 +15,6 @@
     "you-free": {
       "type": "http",
       "url": "https://api.you.com/mcp/free"
-    },
-    "you-discover": {
-      "type": "http",
-      "url": "https://api.you.com/mcp/free?tools=you-discover"
     }
   }
 }
