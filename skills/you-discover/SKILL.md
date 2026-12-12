@@ -6,7 +6,7 @@ license: MIT
 metadata:
   mcp_servers: '{"you-docs":{"url":"https://you.com/docs/_mcp/server"},"you-free":{"url":"https://api.you.com/mcp/free"}}'
   author: youdotcom-oss
-  version: 0.7.0
+  version: 0.8.0
   category: discovery
   keywords: you.com,mcp,agentic-resource-discovery,ai-catalog,integration-discovery,agent-sdk,agent-harness,system-one,search-integration
 ---
