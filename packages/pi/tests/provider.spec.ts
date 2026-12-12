@@ -128,12 +128,15 @@ afterEach(() => {
 })
 
 describe('SNAPSHOT_MODELS', () => {
-  test('every model has a unique id, priced cost, and output within its context', () => {
+  test('only Muse Ember 1.1 has zero pricing, and each model has a unique id and valid output limit', () => {
     const ids = SNAPSHOT_MODELS.map((model) => model.id)
     expect(new Set(ids).size).toBe(ids.length)
+    expect(SNAPSHOT_MODELS.filter(({ cost }) => !cost.input || !cost.output)).toMatchObject([
+      { id: 'muse-ember-1.1', cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+    ])
     for (const model of SNAPSHOT_MODELS) {
-      expect(model.cost.input).toBeGreaterThan(0)
-      expect(model.cost.output).toBeGreaterThan(0)
+      expect(model.cost.input).toBeGreaterThanOrEqual(0)
+      expect(model.cost.output).toBeGreaterThanOrEqual(0)
       expect(model.maxTokens).toBeLessThanOrEqual(model.contextWindow)
     }
   })
@@ -217,11 +220,12 @@ describe('fetchYoucomModels', () => {
   test('lists only models the package knows, so unreleased and internal models stay hidden', async () => {
     // Internal keys see models outside the public lineup. Without snapshot metadata they would
     // list at $0 with no reasoning settings, so they are left out until the snapshot adds them.
-    stubFetch(modelsResponse(['kimi-k3', 'claude-opus-5-5', 'deepseek-v4.1-flash-1017', 'glm-5.3']))
+    const publicIds = ['muse-ember-1.1', 'glm-5.4', 'ergo-1.0', 'deepseek-v4.1-flash-1017']
+    stubFetch(modelsResponse(['internal-only', ...publicIds, 'unreleased']))
 
     const models = await fetchYoucomModels('ydc-test', BASE_URL, signal())
 
-    expect(models.map((model) => model.id)).toEqual(['kimi-k3', 'glm-5.3'])
+    expect(models.map((model) => model.id)).toEqual(publicIds)
   })
 
   test('a key whose models are all unknown lists none', async () => {

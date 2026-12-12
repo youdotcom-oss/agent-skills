@@ -219,7 +219,7 @@ describe('inference provider registration', () => {
 
     await plugin(pi)
 
-    expect(servers).toHaveLength(6)
+    expect(servers.map(([name]) => name).sort()).toEqual(['you', 'you-docs', 'you-finance', 'you-free', 'you-research'])
     expect(events.map((e) => e.eventName)).toEqual(
       expect.arrayContaining(['before_agent_start', 'resources_discover', 'session_start']),
     )

@@ -1,5 +1,83 @@
 [
   {
+    "id": "muse-ember-1.1",
+    "name": "Muse Ember 1.1",
+    "reasoning": true,
+    "thinkingLevelMap": {
+      "off": null,
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    },
+    "input": ["text", "image"],
+    "compat": {
+      "supportsStrictMode": true
+    },
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "contextWindow": 1048576,
+    "maxTokens": 524288
+  },
+  {
+    "id": "glm-5.4",
+    "name": "GLM 5.4",
+    "reasoning": true,
+    "thinkingLevelMap": {
+      "off": null,
+      "minimal": null,
+      "low": "low",
+      "medium": null,
+      "high": "high",
+      "xhigh": null,
+      "max": "max"
+    },
+    "input": ["text", "image"],
+    "compat": {
+      "supportsStrictMode": true
+    },
+    "cost": {
+      "input": 1.26,
+      "output": 3.96,
+      "cacheRead": 0.234,
+      "cacheWrite": 1.26
+    },
+    "contextWindow": 1000000,
+    "maxTokens": 131072
+  },
+  {
+    "id": "ergo-1.0",
+    "name": "Amazon Ergo 1.0",
+    "reasoning": true,
+    "thinkingLevelMap": {
+      "off": null,
+      "minimal": null,
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    },
+    "input": ["text"],
+    "compat": {
+      "supportsStrictMode": true
+    },
+    "cost": {
+      "input": 1,
+      "output": 3,
+      "cacheRead": 0.03,
+      "cacheWrite": 1
+    },
+    "contextWindow": 1000000,
+    "maxTokens": 131072
+  },
+  {
     "id": "qwen4-max",
     "name": "Qwen4 Max",
     "reasoning": true,
@@ -102,6 +180,33 @@
     },
     "contextWindow": 1000000,
     "maxTokens": 131072
+  },
+  {
+    "id": "deepseek-v4.1-flash-1017",
+    "name": "DeepSeek V4.1 Flash 1017",
+    "reasoning": true,
+    "thinkingLevelMap": {
+      "off": "none",
+      "minimal": null,
+      "low": "low",
+      "medium": null,
+      "high": "high",
+      "xhigh": null,
+      "max": "max"
+    },
+    "input": ["text", "image"],
+    "compat": {
+      "supportsStrictMode": true,
+      "requiresReasoningContentOnAssistantMessages": true
+    },
+    "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cacheRead": 0.006,
+      "cacheWrite": 0.3
+    },
+    "contextWindow": 1000000,
+    "maxTokens": 384000
   },
   {
     "id": "muse-wonder-1.0",
