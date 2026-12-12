@@ -42,10 +42,10 @@ beforeAll(async () => {
 
 describe('YOUCOM_MCP_SERVERS', () => {
   test('lists the four You.com MCP servers with the right auth requirement', () => {
-    // The keyed `you` server is not mounted: its you-search/you-contents
+    // The keyed `you` server is not mounted: its you-search/you-extract
     // duplicate the ctx.web providers (searchProvider/fetchProvider: youcom).
-    // The `you-discover` profile keeps discovery available keyless without
-    // mounting a duplicate keyless you-search.
+    // The free endpoint, narrowed to you-discover, keeps discovery available
+    // keyless without mounting a duplicate keyless you-search.
     expect(YOUCOM_MCP_SERVERS.map((server) => [server.serverName, server.authenticated])).toEqual([
       ['you-discover', false],
       ['you-finance', true],
@@ -54,8 +54,8 @@ describe('YOUCOM_MCP_SERVERS', () => {
     ])
   })
 
-  test('mounts discovery from its dedicated keyless profile', () => {
-    expect(findServer('you-discover').url).toBe('https://api.you.com/mcp?profile=discover')
+  test('mounts discovery keyless from the free endpoint', () => {
+    expect(findServer('you-discover').url).toBe('https://api.you.com/mcp/free?tools=you-discover')
   })
 })
 
@@ -799,12 +799,12 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
 
   test('maps a JSON-RPC protocol-level error (e.g. tool not found) to WEB_PROVIDER_ERROR', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(
-      mock(async () => sseErrorResponse(1, -32602, 'Tool you-contents not found')) as unknown as typeof fetch,
+      mock(async () => sseErrorResponse(1, -32602, 'Tool you-extract not found')) as unknown as typeof fetch,
     )
     await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
-        message: expect.stringContaining('Tool you-contents not found'),
+        message: expect.stringContaining('Tool you-extract not found'),
       }),
     )
   })

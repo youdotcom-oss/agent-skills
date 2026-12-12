@@ -188,7 +188,7 @@ describe('skills validation', () => {
 
   test('skill directories contain only SKILL.md files and approved support directories', async () => {
     const skillFiles = await loadSkillFiles()
-    const skillsWithReferences = new Set(['you-discover', 'you-finance', 'you-research', 'you-web'])
+    const skillsWithReferences = new Set(['you-discover', 'you-web'])
     // Support directories from the Agent Skills specification: references/ holds
     // prose loaded on demand; assets/ holds templates and seeds the agent copies.
     const skillsWithAssets = new Set(['you-discover'])

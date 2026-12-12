@@ -1,0 +1,91 @@
+name: Bug report
+description: Report a problem with a You.com skill, plugin manifest, or host package
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Do **not** include API keys, tokens, or personal data.
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      description: Which skill is involved?
+      options:
+        - you-web (search and page reading)
+        - you-research (multi-source research)
+        - you-finance (finance answers)
+        - you-discover (integration planning)
+        - Not skill-specific
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Host or plugin
+      description: Where did you hit this?
+      options:
+        - Pi (@youdotcom-oss/pi)
+        - OpenCode (@youdotcom-oss/opencode)
+        - OpenClaw (@youdotcom-oss/openclaw)
+        - DeepSeek Harness (@youdotcom-oss/dsh-plugin)
+        - Strands Agents (Python)
+        - Strands Agents (TypeScript)
+        - Claude Code
+        - Codex
+        - Cursor
+        - Kimi Code
+        - Grok Build
+        - Antigravity
+        - GitHub Copilot CLI
+        - Other / not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Plugin/package version, skill metadata version, or commit SHA.
+      placeholder: "@youdotcom-oss/pi 0.9.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: endpoint
+    attributes:
+      label: MCP endpoint (if MCP-related)
+      description: Which endpoint were you using?
+      options:
+        - https://api.you.com/mcp
+        - https://api.you.com/mcp/finance
+        - https://api.you.com/mcp/research
+        - https://api.you.com/mcp/free
+        - Not MCP-related
+        - Other / not sure
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or output
+      description: Redact secrets before pasting.
+      render: shell
+    validations:
+      required: false

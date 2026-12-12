@@ -15,7 +15,7 @@ Copy this file, rename it for the target being planned, and fill it in during th
 | Decision | Choice | Why | Status |
 | --- | --- | --- | --- |
 | Transport (hosted MCP / direct REST, per capability) | | | |
-| Key model (provider-held shared / BYOK / keyless: OAuth, free profile, x402) | | | |
+| Key model (provider-held shared / BYOK / keyless: OAuth or free endpoint) | | | |
 | Key storage and operation (who holds the key, rotation, quota owner) | | | |
 | Model permissions — Search fields the model may set (start: `query`, optional `freshness`) | | | |
 | Model permissions — Extract fields the model may set | | | |
@@ -26,7 +26,7 @@ Copy this file, rename it for the target being planned, and fill it in during th
 | Decision model, if System One (named model, license, runtime, calibration plan) | | | |
 | Context (per-response byte limit, combined input-token limit, output headroom) | | | |
 | Reliability (deadlines, retry limits, partial-result handling, judge fallback) | | | |
-| Payment path, if keyless paid endpoints (x402 / MPP, per endpoint) | | | |
+| Machine payments, if needed (x402 / MPP over REST, per endpoint) | | | |
 
 ## Open blockers
 

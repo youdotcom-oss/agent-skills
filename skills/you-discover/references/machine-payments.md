@@ -1,10 +1,17 @@
-# Direct x402 REST client for paid You.com endpoints
+# Machine payments (x402/MPP) over the REST API
 
-On-demand reference for the direct-client path: a local script pays USDC on Base for a paid You.com API call (Research, Finance Research, or search/contents) with no API key and no account. This is guidance plus a compact skeleton, not a copy of a runnable file. Adapt it to the host; do not ship it verbatim as an executable script from this skill.
+On-demand reference for keyless pay-per-request: a client pays in USDC for a You.com REST API call with no API key and no account. This is guidance plus a compact skeleton, not a copy of a runnable file. Adapt it to the host; do not ship it verbatim as an executable script from this skill.
 
-Before coding, verify the live request shape, auth, payment behavior, and pricing parameters for the specific endpoint through the You.com Docs MCP `searchDocs` tool. If Docs MCP is unavailable, use the canonical API reference pages under https://you.com/docs/api-reference.
+**Machine payments are a REST-only path.** The MCP server does not accept payment, so no MCP tool is payable. Use the REST API directly for x402 or MPP; use MCP when the caller can authenticate with `YDC_API_KEY` or OAuth.
 
-## The 5-step flow
+Two protocols are supported and differ by rail. Confirm current coverage, endpoints, and pricing with the Docs MCP `searchDocs` tool before coding (canonical pages under https://you.com/docs/api-reference):
+
+- **x402** — pays in USDC on Base or Solana over the HTTP `402` flow. The steps below are the x402 v2 shape.
+- **MPP** (Machine Payments Protocol) — pays in USDC on Tempo, settling through Stripe.
+
+Both currently cover the Web Search and Finance Research APIs. Verify the MPP request/response contract separately; do not assume it matches x402.
+
+## The 5-step x402 flow
 
 1. **`402 Payment Required`** — `POST` to the paid endpoint with no payment returns `402`. The priced requirements travel in a `payment-required` response header (x402 v2), not the JSON body.
 2. **Sign EIP-3009 authorization** — the client signs an off-chain authorization; the payer sends no on-chain transaction and pays no gas. A facilitator settles the payment on Base.
@@ -68,5 +75,5 @@ loop for async reports (timeout ~5m, sleep 5s):
 
 ## Related
 
-- MCP-composition alternative: the Coinbase Payments MCP path (see the references in the `you-research` and `you-finance` skills) when the host can run both MCP servers and you want no key management or manual signing.
+- Transport choice and the MCP-vs-REST decision: [search and extract integration reference](search-extract-integration.md).
 - You.com API reference: https://you.com/docs/api-reference

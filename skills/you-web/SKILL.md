@@ -1,7 +1,7 @@
 ---
 name: you-web
-description: "Search the live web and read full pages with You.com. Use whenever a task needs information newer than training data or from outside the codebase: current library docs and API references, changelogs and release notes, breaking changes, error messages, package versions, pricing, news, or any claim to verify with cited sources. Works keyless through the free MCP profile when no You.com credentials are configured."
-compatibility: Requires network access and a You.com MCP server exposing `you-search` and `you-extract` (free, API key, or OAuth). Payment-only MPP/x402 clients use `you-contents` for paid URL reads instead.
+description: "Search the live web and read full pages with You.com. Use whenever a task needs information newer than training data or from outside the codebase: current library docs and API references, changelogs and release notes, breaking changes, error messages, package versions, pricing, news, or any claim to verify with cited sources. Works keyless through the free endpoint when no You.com credentials are configured."
+compatibility: Requires network access and a You.com MCP server exposing `you-search` and `you-extract` (free endpoint, API key, or OAuth).
 license: MIT
 metadata:
   mcp_servers: '{"you-web":{"url":"https://api.you.com/mcp"}}'
@@ -28,10 +28,10 @@ Build answers from read evidence, not snippets alone. Answer with citations from
 ### Phase 2: Investigate
 
 1. **Search broadly**: `you-search` to find relevant pages. Read page highlights (`contents.highlights`) to identify which pages have the information you need.
-2. **Read full page content**: Call `you-extract` with `url` on the most promising pages, one URL per call. Keyless Extract forwards only `url` and uses the API defaults (Markdown). Highlights alone are unreliable — always read at least one page before answering. Exception: with a payment-only MPP/x402 client (no key, no OAuth), do not use `you-extract` — it is not payment-capable. Load the [paid URL reads reference](references/payment-contents.md) and read with `you-contents` (`urls` array) on the full endpoint instead.
+2. **Read full page content**: Call `you-extract` with `url` on the most promising pages, one URL per call. Keyless Extract forwards only `url` and uses the API defaults (Markdown). Highlights alone are unreliable — always read at least one page before answering.
 3. **If incomplete**: refine the query and search again. If the question names a source (e.g., "according to the CDC"), pin its domain inline: `you-search(query="... site:cdc.gov")`.
 4. **If still stuck**: rephrase the query with broader or more common terms.
-5. For a purely factual question with no named source, `knowledge: "core"` can return licensed factual answers alongside web results.
+5. For a purely factual question with no named source, `knowledge: "core"` can return licensed factual answers alongside web results (authenticated servers only; the free endpoint forces `knowledge` off).
 6. Budget ~6-8 searches for hard multi-hop questions; stay within 10 total tool calls. Never finish with an empty response.
 
 ### Phase 3: Verify
@@ -47,17 +47,17 @@ Build answers from read evidence, not snippets alone. Answer with citations from
 2. Include inline citations with real URLs.
 3. List your sources.
 
-## Free profile (no auth)
+## Free endpoint (no auth)
 
-If the environment has no `YDC_API_KEY`, OAuth sign-in, or payment-aware connection, or if the connected server only offers search, load the [free profile reference](references/free-profile.md) before searching. It covers switching the `you-web` MCP entry to the free endpoint and how this pipeline changes there.
+If the environment has no `YDC_API_KEY` or OAuth sign-in, or if the connected server only offers search, load the [free endpoint reference](references/free.md) before searching. It covers adding a separate keyless `you-free` entry (leaving the authenticated server intact) and how this pipeline changes there.
 
-## Paid URL reads (MPP/x402, no key or OAuth)
+## Machine payments (no key or OAuth)
 
-If the client pays per call with MPP/x402 instead of holding a key, load the [paid URL reads reference](references/payment-contents.md): paid reads stay on `you-contents` with a `urls` array on `https://api.you.com/mcp`, because `you-extract` is not payment-capable yet and a payment call to it is challenged rather than forwarded.
+Keyless pay-per-request is a REST-only path: no MCP endpoint accepts payment. If the user needs x402/MPP machine payments, use the REST API instead; see the `you-discover` skill's machine payments reference.
 
 ## Evidence Rules
 
-- Snippets never count as reading. `extraction: "highlights"` returns query-relevant passages — use it only for a single focused fact or to triage; do not treat it as full reading for complex answers.
+- Snippets never count as reading. `extraction: "highlights"` (free endpoint: `highlights: true`) returns query-relevant passages — use it only for a single focused fact or to triage; do not treat it as full reading for complex answers.
 - For table, figure, or appendix queries, read the source artifact itself before computing filters, counts, maxima, minima, ties, or intersections — never compute from a snippet.
 - With authenticated `you-extract`, request `formats: ["html"]` only when layout, tables, or page structure are necessary; otherwise use the Markdown default.
 - Preserve any `metadata` returned by `you-extract` when provenance or page identity matters; it is not an Extract input or format.

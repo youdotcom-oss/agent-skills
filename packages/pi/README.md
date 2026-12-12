@@ -30,8 +30,7 @@ pi install npm:@youdotcom-oss/pi
   - `you` — authenticated web search, content extraction, balance, discovery
   - `you-finance` — authenticated finance research
   - `you-research` — authenticated research synthesis
-  - `you-free` — keyless web search (free profile)
-  - `you-discover` — keyless integration discovery (discover profile)
+  - `you-free` — keyless web search, content extraction, and discovery (free endpoint)
   - `you-docs` — keyless You.com documentation search
 
 ## Inference
@@ -84,7 +83,7 @@ still load. On omp, whose extension API has no provider-object form of
 
 ## Auth
 
-- `you-free`, `you-discover`, and `you-docs` do not require auth.
+- `you-free` and `you-docs` do not require auth.
 - The keyed servers send `YDC_API_KEY` as a bearer token when it is set.
   Without it, the built-in OAuth flow offers sign-in (`/mcp login you`).
   - On Pi the key is read at extension load; after changing it, run

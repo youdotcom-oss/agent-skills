@@ -54,7 +54,7 @@ Registering the provider does not change search on its own — select it:
 
 With `YDC_API_KEY` unset, `web_search` returns a `missing_api_key` payload
 telling the agent to configure the key or pick another provider; the keyless
-You.com paths (free MCP profile, OAuth, MPP/x402) remain available through the
+You.com paths (free endpoint, OAuth, API key) remain available through the
 MCP tools and the bundled skills. The provider reads the credential from
 `plugins.entries.you.config.webSearch.apiKey` first and falls back to
 `YDC_API_KEY`.
@@ -66,8 +66,8 @@ licensed knowledge.
 
 ## Auth
 
-- Keyless You.com search is available through the free MCP profile; the
-  `you-web` skill's free-profile reference covers it.
+- Keyless You.com search is available through the free endpoint; the
+  `you-web` skill's free-endpoint reference covers it.
 - Authenticated You.com MCP tools and the `youcom` web search provider require
   `YDC_API_KEY`.
 

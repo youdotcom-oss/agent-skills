@@ -17,7 +17,7 @@
       "interface": {
         "displayName": "You.com",
         "shortDescription": "Web search with citations",
-        "longDescription": "Search the web and read public pages with You.com to answer questions with source citations. For people researching current information and comparing sources. Requires a You.com connection; account access and usage limits apply. This package includes the you-web skill and the main You.com MCP endpoint. Dedicated finance, managed research, free-profile, and integration-discovery workflows are not bundled.",
+        "longDescription": "Search the web and read public pages with You.com to answer questions with source citations. For people researching current information and comparing sources. Requires a You.com connection; account access and usage limits apply. This package includes the you-web skill and the main You.com MCP endpoint. Dedicated finance, managed research, free-endpoint, and integration-discovery workflows are not bundled.",
         "developerName": "You.com",
         "category": "Productivity",
         "capabilities": ["Web search", "Read public web pages"],
@@ -40,25 +40,25 @@
             {
               "description": "Find official documentation",
               "prompt": "Find official documentation about JavaScript promises and cite your sources.",
-              "tools_triggered": "you-search, you-contents",
+              "tools_triggered": "you-search, you-extract",
               "expected_behavior": "Find and read relevant official sources; answer with working citations."
             },
             {
               "description": "Read a specific public page",
               "prompt": "Read https://www.rfc-editor.org/rfc/rfc9110 and summarize HTTP caching references.",
-              "tools_triggered": "you-contents",
+              "tools_triggered": "you-extract",
               "expected_behavior": "Read the requested URL and summarize the relevant material with a citation; report retrieval failures accurately."
             },
             {
               "description": "Compare sources",
               "prompt": "Compare Bun and Node.js using their official documentation and cite the differences.",
-              "tools_triggered": "you-search, you-contents",
+              "tools_triggered": "you-search, you-extract",
               "expected_behavior": "Read both official sources, distinguish their claims, and cite the comparison."
             },
             {
               "description": "Search a named source",
               "prompt": "According to NASA, what is the James Webb Space Telescope designed to study?",
-              "tools_triggered": "you-search, you-contents",
+              "tools_triggered": "you-search, you-extract",
               "expected_behavior": "Search NASA sources, read the relevant pages, and cite NASA in the answer."
             },
             {
