@@ -107,19 +107,21 @@ const AGENT_DIR_ENVS = ['PI_CODING_AGENT_DIR', 'YOUCODE_CODING_AGENT_DIR'] as co
 const ENV_NAMES = ['YDC_API_KEY', 'PI_OFFLINE', ...AGENT_DIR_ENVS] as const
 const savedEnv = Object.fromEntries(ENV_NAMES.map((name) => [name, process.env[name]]))
 
+let isolatedAgentDir: string
+
 // Every test starts with no key, online, and an empty agent directory, so none reads the
 // developer's own Pi config or depends on the shell it runs in.
 beforeEach(() => {
   delete process.env.YDC_API_KEY
   delete process.env.PI_OFFLINE
-  const dir = mkdtempSync(join(tmpdir(), 'yc-pi-'))
-  for (const name of AGENT_DIR_ENVS) process.env[name] = dir
-  expect(getAgentDir()).toBe(dir)
+  isolatedAgentDir = mkdtempSync(join(tmpdir(), 'yc-pi-'))
+  for (const name of AGENT_DIR_ENVS) process.env[name] = isolatedAgentDir
+  expect(getAgentDir()).toBe(isolatedAgentDir)
 })
 
 afterEach(() => {
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
-  rmSync(getAgentDir(), { recursive: true, force: true })
+  rmSync(isolatedAgentDir, { recursive: true, force: true })
   for (const name of ENV_NAMES) {
     const value = savedEnv[name]
     if (value === undefined) delete process.env[name]
@@ -189,6 +191,20 @@ describe('API model fields', () => {
     const base = SNAPSHOT_MODELS[0]
     if (!base) throw new Error('empty snapshot')
     expect(await listOne({ id: base.id })).toEqual(base)
+  })
+
+  test('malformed optional fields cannot corrupt the catalog or prevent a refresh', async () => {
+    const base = SNAPSHOT_MODELS.find(({ id }) => id === 'glm-5.4')
+    if (!base) throw new Error('missing GLM 5.4')
+    const model = await listOne({
+      id: base.id,
+      display_name: {},
+      max_input_tokens: -1,
+      max_tokens: 'bogus',
+      capabilities: { input: 42 },
+      pricing: { input_per_mtok: null, output_per_mtok: 3.96, cached_input_per_mtok: -1 },
+    })
+    expect(model).toEqual(base)
   })
 
   test('keeps the snapshot price for any price the API omits or sends unreadable', async () => {
@@ -360,15 +376,32 @@ describe('model list lifecycle', () => {
     expect(publications).toEqual([])
   })
 
-  test('a saved list is restored on a cache-only start without a network call', async () => {
-    const fetch = stubFetch(modelsResponse(['kimi-k3']))
+  test('cache-only refresh restores only public models confirmed for the current key', async () => {
+    const saved = await savedEntryFor('ydc-test', ['kimi-k3'], Date.now())
+    const [model] = saved.models
+    if (!model) throw new Error('missing saved model')
+    const fetch = stubFetch(modelsResponse([]))
     process.env.YDC_API_KEY = 'ydc-test'
     const provider = youcomProvider()
-    const { context } = refreshContext({ allowNetwork: false, stored: SNAPSHOT_MODELS.slice(0, 2) })
-
+    const { context } = refreshContext({ allowNetwork: false })
+    context.stored = {
+      ...saved,
+      models: [
+        { ...model, baseUrl: 'https://old.example' },
+        { ...model, id: 'retired' },
+      ],
+    }
     await provider.refreshModels?.(context)
+    expect(provider.getModels()).toEqual(SNAPSHOT_MODELS.filter(({ id }) => id === 'kimi-k3'))
 
-    expect(provider.getModels().length).toBe(2)
+    context.stored = { ...saved, etag: undefined }
+    await provider.refreshModels?.(context)
+    expect(provider.getModels()).toEqual([])
+
+    delete process.env.YDC_API_KEY
+    context.stored = saved
+    await provider.refreshModels?.(context)
+    expect(provider.getModels()).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -403,11 +436,12 @@ describe('model list lifecycle', () => {
     await provider.refreshModels?.(first.context)
     expect(first.publications.at(-1)?.persist).toMatchObject({ models: [] })
 
-    const later = SNAPSHOT_MODELS.slice(0, 2)
-    const second = refreshContext({ allowNetwork: false, stored: later })
+    const later = await savedEntryFor('ydc-new', ['glm-5.4', 'ergo-1.0'], Date.now())
+    const second = refreshContext({ allowNetwork: false, key: 'ydc-new' })
+    second.context.stored = later
     await provider.refreshModels?.(second.context)
 
-    expect(provider.getModels()).toEqual(later)
+    expect(provider.getModels().map(({ id }) => id)).toEqual(['glm-5.4', 'ergo-1.0'])
     expect(second.publications.some((publication) => publication.persist !== undefined)).toBe(false)
   })
 

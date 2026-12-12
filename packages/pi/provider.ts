@@ -38,20 +38,11 @@ const CLIENT_INFO = 'harness; client=pi'
 
 type YoucomModel = Model<'openai-completions'>
 
-/** One entry of `GET /v1/models`. */
-type YoucomApiModel = {
-  id: string
-  display_name?: string
-  max_input_tokens?: number | null
-  max_tokens?: number | null
-  capabilities?: { input?: string[] } | null
-  pricing?: {
-    input_per_mtok?: string
-    output_per_mtok?: string
-    cached_input_per_mtok?: string
-    cache_write_per_mtok?: string
-  } | null
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const tokenLimit = (value: unknown, fallback: number) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : fallback
 
 /**
  * The public Inference Router lineup at release time. Never listed on its own: it supplies
@@ -67,35 +58,37 @@ export const SNAPSHOT_MODELS: YoucomModel[] = (snapshot as Omit<YoucomModel, 'ap
   (model) => ({ ...model, api: 'openai-completions', provider: 'youcom', baseUrl: BASE_URL }),
 )
 
+const publicModels = new Map(SNAPSHOT_MODELS.map((model) => [model.id, model]))
+
 // A price per million tokens from the API, or the snapshot's when the API omits it or sends
 // something unreadable, so a partial pricing object never lists a model as free.
-const price = (value: string | undefined, fallback: number) => {
-  const parsed = value === undefined || value.trim() === '' ? Number.NaN : Number(value)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
+const price = (value: unknown, fallback: number) => {
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value
+  return typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
 }
 
 /**
  * Applies one `/v1/models` entry to its snapshot model: display name, limits, image input, and
  * prices. A missing field keeps the snapshot value.
  */
-const toYoucomModel = (entry: YoucomApiModel, base: YoucomModel): YoucomModel => {
-  const input = entry.capabilities?.input
+const toYoucomModel = (entry: Record<string, unknown>, base: YoucomModel): YoucomModel => {
+  const input = isRecord(entry.capabilities) ? entry.capabilities.input : undefined
+  const pricing = isRecord(entry.pricing) ? entry.pricing : {}
+  const contextWindow = tokenLimit(entry.max_input_tokens, base.contextWindow)
   return {
     ...base,
-    name: entry.display_name || base.name,
-    contextWindow: entry.max_input_tokens || base.contextWindow,
-    maxTokens: entry.max_tokens || base.maxTokens,
-    ...(input ? { input: input.includes('image') ? ['text', 'image'] : ['text'] } : {}),
-    ...(entry.pricing
-      ? {
-          cost: {
-            input: price(entry.pricing.input_per_mtok, base.cost.input),
-            output: price(entry.pricing.output_per_mtok, base.cost.output),
-            cacheRead: price(entry.pricing.cached_input_per_mtok, base.cost.cacheRead),
-            cacheWrite: price(entry.pricing.cache_write_per_mtok, base.cost.cacheWrite),
-          },
-        }
+    name: typeof entry.display_name === 'string' && entry.display_name.trim() ? entry.display_name : base.name,
+    contextWindow,
+    maxTokens: Math.min(contextWindow, tokenLimit(entry.max_tokens, base.maxTokens)),
+    ...(Array.isArray(input) && input.includes('text')
+      ? { input: input.includes('image') ? ['text', 'image'] : ['text'] }
       : {}),
+    cost: {
+      input: price(pricing.input_per_mtok, base.cost.input),
+      output: price(pricing.output_per_mtok, base.cost.output),
+      cacheRead: price(pricing.cached_input_per_mtok, base.cost.cacheRead),
+      cacheWrite: price(pricing.cache_write_per_mtok, base.cost.cacheWrite),
+    },
   }
 }
 
@@ -136,11 +129,10 @@ export const fetchYoucomModels = async (
   if (typeof body !== 'object' || body === null || !('data' in body) || !Array.isArray(body.data)) {
     throw new Error('Invalid You.com model list response')
   }
-  const known = new Map(SNAPSHOT_MODELS.map((model) => [model.id, model]))
   return (body.data as unknown[]).flatMap((entry) => {
-    if (typeof entry !== 'object' || entry === null || !('id' in entry) || typeof entry.id !== 'string') return []
-    const base = known.get(entry.id)
-    return base ? [toYoucomModel(entry as YoucomApiModel, base)] : []
+    if (!isRecord(entry) || typeof entry.id !== 'string') return []
+    const base = publicModels.get(entry.id)
+    return base ? [toYoucomModel(entry, base)] : []
   })
 }
 
@@ -223,8 +215,7 @@ const resolveConfigValue = (value: string, env?: Record<string, string>) => {
  * in models.json, then `YDC_API_KEY`. A `!command` key isn't run here; Pi runs it on its own
  * refresh, so that key's first start relies on the background check.
  */
-const resolveKey = () => {
-  const saved = readStoredCredential(PROVIDER_ID)
+const resolveKey = (saved: RefreshModelsContext['credential']) => {
   if (saved?.type === 'api_key' && saved.key) {
     return saved.key.startsWith('!') ? undefined : resolveConfigValue(saved.key, saved.env)
   }
@@ -251,7 +242,7 @@ const configuredBaseUrl = () => {
  * print-mode starts.
  *
  * @param options - `initialModels` seeds the list before the first refresh, and `initialKey`
- *   identifies the current key for saved-list reuse; see {@link loadYoucomProvider}.
+ *   identifies the key that authorized that seed; see {@link loadYoucomProvider}.
  * @returns the provider to pass to `pi.registerProvider()`.
  *
  * @public
@@ -283,19 +274,28 @@ export const youcomProvider = (
     auth: { apiKey: envApiKeyAuth('You.com API key', [API_KEY_ENV]) },
     getModels: () => models,
     refreshModels: async (context) => {
-      const key = context.credential?.type === 'api_key' ? context.credential.key : undefined
-      const resultKey = key || options.initialKey
-      const storedForAnotherKey =
-        !!resultKey && !!context.stored?.etag && context.stored.etag !== keyFingerprint(resultKey)
-      const stored = context.stored?.models.filter((model): model is YoucomModel => model.provider === PROVIDER_ID)
-      if (unsaved) {
+      // Pi sends raw stored credentials during cache restore and resolved keys during network refresh.
+      const key = context.allowNetwork
+        ? context.credential?.type === 'api_key'
+          ? context.credential.key
+          : undefined
+        : resolveKey(context.credential)
+      if (unsaved && key === options.initialKey) {
         // The load-time check ran because no result, or only an expired one, was saved.
         if (!(await publish(context, unsaved, options.initialKey))) return
         unsaved = undefined
-      } else if (stored) {
+      } else if (context.stored || unsaved) {
+        const saved = key && context.stored?.etag === keyFingerprint(key) ? context.stored.models : []
         const restored = await context.publish({
           update: () => {
-            models = storedForAnotherKey ? [] : stored
+            unsaved = undefined
+            // A previous release may have listed retired models. Never restore its routing settings.
+            models = saved.flatMap((model) => {
+              if (model.provider !== PROVIDER_ID || !('maxTokens' in model)) return []
+              const { id, name, input, cost, contextWindow, maxTokens } = model
+              const base = publicModels.get(id)
+              return base ? [{ ...base, name, input, cost, contextWindow, maxTokens }] : []
+            })
           },
         })
         if (!restored) return
@@ -326,7 +326,7 @@ export const youcomProvider = (
  * @public
  */
 export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
-  const key = resolveKey()
+  const key = resolveKey(readStoredCredential(PROVIDER_ID))
   if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youcomProvider({ initialKey: key })
   // Never block or fail startup: on a network error the background network refresh retries.
   const initialModels = await fetchYoucomModels(

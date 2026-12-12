@@ -5,9 +5,9 @@ You.com inference, skills, and MCP tools for Pi.
 This package registers You.com as a model provider, registers bundled You.com
 skills, and connects the You.com remote MCP servers through Pi's built-in MCP
 support for web search, content extraction, research, finance, docs lookup,
-and guidance on adding You.com APIs, MCP, and SDKs to agentic projects. The
-tools work with any `YDC_API_KEY`. You.com models need inference access on the
-account.
+and guidance on adding You.com APIs, MCP, and SDKs to agentic projects.
+Search, extraction, discovery, and docs lookup are available without a key.
+Using You.com models requires separate inference access.
 
 ## Install
 
@@ -50,18 +50,17 @@ pi --list-models youcom
 `--api-key` alone lists no You.com models; models are listed for the key from
 one of those three.
 
-The package lists the models on that page. You.com models appear only after
-`GET /v1/models` confirms your key may use them. A key without inference access
-lists no You.com models, so Pi never selects one by default and your current
-model stays selected.
+Pi lists only models in the package's public catalog that `GET /v1/models`
+confirms your key may use. Newly announced models require a package update.
+A key without inference access lists no You.com models.
 
 The provider checks on the first start, and again each time Pi refreshes model
 catalogs (interactive startup and opening `/model`), so models appear after
 you add credits and disappear when access ends. The result, including your
 models' context size, max output, and prices, is saved for offline and
-print-mode starts, which don't check again. For a key without inference
-access, startup skips its blocking check for an hour so it doesn't slow Pi
-down; the background check still runs.
+print-mode starts. Pi reuses a saved list only for the same key and filters
+it against the installed public catalog. For a key without inference access,
+startup skips its blocking check for an hour; the background check still runs.
 
 Inference requests send `X-Client-Info: harness; client=pi`. A request that
 already sets `X-Client-Info` keeps its own value.
