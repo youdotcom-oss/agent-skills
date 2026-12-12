@@ -1,7 +1,7 @@
 {
   "name": "you",
   "version": "0.9.0",
-  "description": "You.com skills for search, contents, research, finance, and integration discovery with MCP, ARD, API-key, OAuth, and MPP/x402 payment guidance.",
+  "description": "You.com skills for search, contents, research, finance, and integration discovery with MCP, ARD, API-key, and OAuth guidance.",
   "author": {
     "name": "You.com",
     "email": "support@you.com",
@@ -21,9 +21,7 @@
     "finance",
     "citations",
     "ard",
-    "ai-catalog",
-    "x402",
-    "mpp"
+    "ai-catalog"
   ],
   "skills": "./skills/"
 }

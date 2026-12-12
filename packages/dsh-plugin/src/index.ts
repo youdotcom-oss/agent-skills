@@ -64,17 +64,17 @@ export interface YouComMcpServer {
  * `you-discover` and `you-docs` are keyless; the rest need `$YDC_API_KEY`.
  *
  * The keyed `you` server is deliberately not mounted: its `you-search` and
- * `you-contents` duplicate the `ctx.web` providers (searchProvider/fetchProvider
+ * `you-extract` duplicate the `ctx.web` providers (searchProvider/fetchProvider
  * `youcom`), and mounting both invites tool-selection drift. Discovery stays
- * available keyless via the dedicated `profile=discover` profile.
+ * available keyless through the free endpoint, narrowed to `you-discover`.
  *
- * The free-profile URL is shared with `web/search-provider.ts` as the keyless
+ * The free endpoint URL is shared with `web/search-provider.ts` as the keyless
  * fallback the search provider POSTs to directly when no `apiKey` is
  * configured, so it lives in one place (`YOUCOM_FREE_MCP_URL`) and is imported
  * here.
  */
 export const YOUCOM_MCP_SERVERS: readonly YouComMcpServer[] = [
-  { serverName: 'you-discover', url: 'https://api.you.com/mcp?profile=discover', authenticated: false },
+  { serverName: 'you-discover', url: `${YOUCOM_FREE_MCP_URL}?tools=you-discover`, authenticated: false },
   { serverName: 'you-finance', url: 'https://api.you.com/mcp/finance', authenticated: true },
   { serverName: 'you-research', url: 'https://api.you.com/mcp/research', authenticated: true },
   { serverName: 'you-docs', url: 'https://you.com/docs/_mcp/server', authenticated: false },
@@ -88,7 +88,7 @@ export const YOUCOM_MCP_SERVERS: readonly YouComMcpServer[] = [
  * @returns the resolved Streamable HTTP config. An authenticated server with no
  *   key still resolves (no `Authorization` header); the connection then fails
  *   at startup, and `failOnStartupError: false` degrades that to zero tools
- *   from that server rather than blocking the rest of the profile.
+ *   from that server rather than blocking the rest of the servers.
  */
 export function buildMcpClientConfig(server: YouComMcpServer, apiKey: string | undefined): StreamableHttpConfig {
   return {
@@ -122,11 +122,11 @@ export function applyMcpServers(ctx: Context, apiKey: string | undefined = proce
 
 /** Plugin config (all optional — `apply` fills env-var and constant defaults). */
 export interface PluginConfig {
-  /** You.com API key. Falls back to `$YDC_API_KEY`. Empty → search falls back to the keyless MCP profile, and fetch is unavailable. */
+  /** You.com API key. Falls back to `$YDC_API_KEY`. Empty → search falls back to the keyless free endpoint, and fetch is unavailable. */
   apiKey?: string
   /** Endpoint base shared by `/v1/search` and `/v1/contents`. Defaults to the public API. */
   baseURL?: string
-  /** Keyless MCP endpoint search falls back to when `apiKey` is empty. Defaults to You.com's public `free` profile. No fetch equivalent exists. */
+  /** Keyless MCP endpoint search falls back to when `apiKey` is empty. Defaults to You.com's public free endpoint. No keyless fetch equivalent is wired. */
   freeSearchURL?: string
   /** Default search result count when a request carries no `maxResults`. Omitted = none. */
   numResults?: number

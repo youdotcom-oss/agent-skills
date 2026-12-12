@@ -60,7 +60,7 @@ const callBeforeAgentStart = async (
 }
 
 describe('MCP server registration', () => {
-  test('registers the six You.com MCP servers with urls and direct exposure', async () => {
+  test('registers the five You.com MCP servers with urls and direct exposure', async () => {
     delete process.env.YDC_API_KEY
     const { pi, servers } = createPiMock()
     const plugin = await loadExtension()
@@ -81,11 +81,6 @@ describe('MCP server registration', () => {
       },
       'you-free': {
         url: 'https://api.you.com/mcp/free',
-        exposure: 'direct',
-        toolExposure: { 'you-discover': 'hidden' },
-      },
-      'you-discover': {
-        url: 'https://api.you.com/mcp?profile=discover',
         exposure: 'direct',
       },
       'you-docs': {
@@ -113,7 +108,7 @@ describe('MCP server registration', () => {
     await plugin(pi)
 
     const keyed = ['you', 'you-finance', 'you-research']
-    const keyless = ['you-free', 'you-discover', 'you-docs']
+    const keyless = ['you-free', 'you-docs']
     for (const [serverName, config] of servers) {
       if (keyed.includes(serverName)) {
         expect(config.headers).toEqual({ Authorization: 'Bearer test-key' })
@@ -136,7 +131,6 @@ describe('bundled mcp.json generation', () => {
       you: { type: 'streamable-http', url: 'https://api.you.com/mcp' },
       'you-finance': { type: 'streamable-http', url: 'https://api.you.com/mcp/finance' },
       'you-research': { type: 'streamable-http', url: 'https://api.you.com/mcp/research' },
-      'you-discover': { type: 'streamable-http', url: 'https://api.you.com/mcp?profile=discover' },
       'you-docs': { type: 'streamable-http', url: 'https://you.com/docs/_mcp/server' },
     },
   }
@@ -155,7 +149,6 @@ describe('bundled mcp.json generation', () => {
           url: 'https://api.you.com/mcp/research',
           headers: { Authorization: AUTH_COMMAND },
         },
-        'you-discover': { type: 'http', url: 'https://api.you.com/mcp?profile=discover' },
         'you-docs': { type: 'http', url: 'https://you.com/docs/_mcp/server' },
         'you-free': { type: 'http', url: 'https://api.you.com/mcp/free' },
       },
@@ -218,7 +211,6 @@ describe('host context', () => {
       'https://api.you.com/mcp/finance',
       'https://api.you.com/mcp/research',
       'https://api.you.com/mcp/free',
-      'https://api.you.com/mcp?profile=discover',
       'https://you.com/docs/_mcp/server',
     ]) {
       expect(systemPrompt).toContain(url)

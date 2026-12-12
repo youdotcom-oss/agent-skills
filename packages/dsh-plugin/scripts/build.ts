@@ -50,7 +50,7 @@ export const copySkills = async ({ sourceSkillsDir, targetSkillsDir, exclude = [
 }
 
 if (import.meta.main) {
-  // `you-web` teaches the MCP tool names `you-search`/`you-contents`; this
+  // `you-web` teaches the MCP tool names `you-search`/`you-extract`; this
   // plugin surfaces search via the native `web_search`/`web_fetch` providers
   // and does not mount the keyed `you` server, so the shared skill's guidance
   // (and its `mcp_servers` metadata) would point at tools that don't exist
