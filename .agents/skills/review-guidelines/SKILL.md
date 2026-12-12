@@ -36,6 +36,8 @@ Additional checks for this repository:
 
 ## Testing (no green checkmark without a reason)
 
+Applies to non-trivial logic changes. Docs-, CI-, and manifest-only changes (prose, workflow permissions, config JSON) need no test.
+
 - Use `test()` (not `it()`) from `bun:test`, organized with `describe()`.
 - No conditional assertions — assert the condition first.
 - Cover both branches of try/catch, conditionals, and fallbacks, and add adversarial edges: malformed or missing input, extra/unknown fields, duplicate or colliding entries, round-trip boundaries (JSON parse/stringify, generated-vs-source), and failure-recovery paths. A happy-path stub that still passes when the core line is deleted or stubbed is slop.
@@ -44,7 +46,7 @@ Additional checks for this repository:
 
 ## Anti-slop self-check before approving
 
-- Name the exact test that fails if the core line of the change is deleted or stubbed. If none exists, request one.
+- For non-trivial logic changes, name the exact test that fails if the core line is deleted or stubbed; if none exists, request one. Skip this check for docs-, CI-, and manifest-only changes.
 - Name the compile-time or boundary check that rejects invalid input/types, rather than runtime hope (`strict` + `noUncheckedIndexedAccess`, discriminated unions, `URL.canParse`).
 - For generated/source pairs, confirm the test compares the two exactly instead of trusting that a rebuild happened.
 - Distrust a green checkmark until you have verified why it fails when the logic is broken.
