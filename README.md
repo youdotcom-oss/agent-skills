@@ -150,7 +150,7 @@ Use you-discover to compare You.com MCP, Python SDK, and direct API options for 
 | ------------------------- | ----------------------------------------------------------------------------- |
 | `@youdotcom-oss/opencode` | OpenCode plugin that registers You.com skills and remote MCP server configs.  |
 | `@youdotcom-oss/openclaw` | OpenClaw plugin with You.com skills, `YDC_API_KEY` setup metadata, and a `youcom` web search provider. |
-| `@youdotcom-oss/pi`       | Pi package that registers You.com skills and bridges You.com MCP tools.       |
+| `@youdotcom-oss/pi`       | Pi package that registers You.com skills, MCP tools, and the You.com model provider. |
 | `@youdotcom-oss/dsh-plugin` | DeepSeek Harness plugin with You.com skills and MCP server mounts.          |
 | `strands-you` / `@youdotcom-oss/strands-agents` | Strands Agents plugin (Python + TypeScript) bundling You.com MCP servers and skills. |
 
@@ -201,6 +201,12 @@ Validate shared skill metadata and structure:
 ```bash
 bun run validate:skills
 ```
+
+Run `bun scripts/check-pi-models.ts` to compare `packages/pi/models.json` with the
+[public Inference Router catalog](https://you.com/product/inference-router/models).
+The **Pi model catalog** workflow runs daily and on demand without an API key.
+It reports added or removed IDs and changes to input, cached-input, and output
+prices. Review changes manually, including reasoning settings for new models.
 
 ## Safety Model
 
