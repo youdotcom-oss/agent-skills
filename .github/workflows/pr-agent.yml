@@ -28,6 +28,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      # PR-Agent posts its describe/review summaries as PR issue comments,
+      # which requires issues: write on the GITHUB_TOKEN.
+      issues: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
