@@ -28,6 +28,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      # PR-Agent posts its describe/review summaries as PR issue comments,
+      # which requires issues: write on the GITHUB_TOKEN.
+      issues: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -72,6 +75,11 @@ jobs:
           GITHUB_ACTION_CONFIG.PUSH_COMMANDS: '["/describe", "/review"]'
 
           PR_REVIEWER.NUM_MAX_FINDINGS: "5"
+
+          # PR-Agent loads AGENTS.md from the default branch into the review,
+          # describe, and improve prompts (repo_context_files defaults to
+          # ["AGENTS.md"]); state it explicitly so the behavior is intentional.
+          CONFIG.REPO_CONTEXT_FILES: '["AGENTS.md"]'
 
           # Codebase review conventions (see .agents/skills/review-guidelines).
           SKILLS.ENABLED: "true"
