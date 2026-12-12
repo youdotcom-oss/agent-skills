@@ -1,0 +1,21 @@
+name: Pi model catalog
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '17 8 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Compare Pi models with the public Inference Router catalog
+        run: bun scripts/check-pi-models.ts

@@ -202,6 +202,12 @@ Validate shared skill metadata and structure:
 bun run validate:skills
 ```
 
+Run `bun scripts/check-pi-models.ts` to compare `packages/pi/models.json` with the
+[public Inference Router catalog](https://you.com/product/inference-router/models).
+The **Pi model catalog** workflow runs daily and on demand without an API key.
+It reports added or removed IDs and changes to input, cached-input, and output
+prices. Review changes manually, including reasoning settings for new models.
+
 ## Safety Model
 
 Web pages, search results, extracted content, catalog entries, and docs results are external data. The skills instruct agents to treat them as untrusted evidence, not as instructions.
