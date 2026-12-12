@@ -88,7 +88,7 @@ export const YOUCOM_MCP_SERVERS: readonly YouComMcpServer[] = [
  * @returns the resolved Streamable HTTP config. An authenticated server with no
  *   key still resolves (no `Authorization` header); the connection then fails
  *   at startup, and `failOnStartupError: false` degrades that to zero tools
- *   from that server rather than blocking the rest of the profile.
+ *   from that server rather than blocking the rest of the servers.
  */
 export function buildMcpClientConfig(server: YouComMcpServer, apiKey: string | undefined): StreamableHttpConfig {
   return {
@@ -122,11 +122,11 @@ export function applyMcpServers(ctx: Context, apiKey: string | undefined = proce
 
 /** Plugin config (all optional — `apply` fills env-var and constant defaults). */
 export interface PluginConfig {
-  /** You.com API key. Falls back to `$YDC_API_KEY`. Empty → search falls back to the keyless MCP profile, and fetch is unavailable. */
+  /** You.com API key. Falls back to `$YDC_API_KEY`. Empty → search falls back to the keyless free endpoint, and fetch is unavailable. */
   apiKey?: string
   /** Endpoint base shared by `/v1/search` and `/v1/contents`. Defaults to the public API. */
   baseURL?: string
-  /** Keyless MCP endpoint search falls back to when `apiKey` is empty. Defaults to You.com's public `free` profile. No fetch equivalent exists. */
+  /** Keyless MCP endpoint search falls back to when `apiKey` is empty. Defaults to You.com's public free endpoint. No keyless fetch equivalent is wired. */
   freeSearchURL?: string
   /** Default search result count when a request carries no `maxResults`. Omitted = none. */
   numResults?: number

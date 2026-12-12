@@ -39,7 +39,7 @@ const MCP_REQUEST_ID = 1
 
 /** Resolved provider options (the plugin's `apply` supplies env-var and constant defaults). */
 export interface YouComSearchProviderOptions {
-  /** You.com API key. Empty/absent falls back to the keyless MCP profile below. */
+  /** You.com API key. Empty/absent falls back to the keyless free endpoint below. */
   apiKey: string
   /** Endpoint base; `/v1/search` is appended. Only used when `apiKey` is set. */
   baseURL: string
@@ -288,7 +288,7 @@ export class YouComSearchProvider implements WebSearchProvider {
    * `you-extract`; wiring a keyless fetch path is a separate upgrade.
    *
    * The bare `tools/call` (no `initialize` handshake) relies on observed, undocumented server
-   * behavior rather than a published contract. If the free profile ever requires session
+   * behavior rather than a published contract. If the free endpoint ever requires session
    * tracking, this breaks where an SDK-based transport would adapt automatically. Upgrade path:
    * switch to `@modelcontextprotocol/sdk`'s `Client` + `StreamableHTTPClientTransport`.
    */
