@@ -17,11 +17,6 @@ Use `you-search` to discover web sources and `you-extract` to read specific URLs
 
 Build answers from read evidence, not snippets alone. Answer with citations from sources that actually support the claim. Always finish with a non-empty answer; if evidence is incomplete, give the best-supported partial answer and mark what remains unknown.
 
-## Don't use for
-
-- Multi-source synthesis and deep-dive reports (`you-research`).
-- Planning a You.com integration (`you-discover`).
-
 ## Search Pipeline
 
 ### Phase 1: Plan
