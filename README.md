@@ -223,6 +223,12 @@ Web pages, search results, extracted content, catalog entries, and docs results 
 
 MIT, see [LICENSE](./LICENSE).
 
+## OpenClaw release archive
+
+Dated GitHub releases include `you-openclaw.zip` even when ClawHub publishing is disabled.
+Build it locally with `bun scripts/package-openclaw.ts`. The ZIP contains the plugin
+manifests, source and compiled runtime, and all four skills with OpenClaw metadata.
+
 ## Submit to the OpenAI plugin directory
 
 See [OpenAI marketplace submission](docs/openai-submission.md) for the dedicated web-search ZIP (portable Agent Plugins format), proposed review cases, and remaining publisher requirements. Publish runs attach it to the dated GitHub release; build locally with `bun scripts/package-openai.ts`. The existing multi-platform package retains all skills and MCP endpoints.

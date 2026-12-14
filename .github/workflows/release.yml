@@ -380,6 +380,9 @@ jobs:
       - name: Build OpenAI marketplace submission archive
         run: bun scripts/package-openai.ts
 
+      - name: Build OpenClaw plugin archive
+        run: bun scripts/package-openclaw.ts
+
       - name: Create dated tag and GitHub release
         env:
           GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
@@ -391,4 +394,4 @@ jobs:
             --target "${RELEASE_SHA}" \
             --title "${tag}" \
             --generate-notes
-          gh release upload "${tag}" dist/you-openai.zip --clobber
+          gh release upload "${tag}" dist/you-openai.zip dist/you-openclaw.zip --clobber
