@@ -1,6 +1,6 @@
 {
   "name": "@youdotcom-oss/pi",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Pi extension for You.com inference, MCP tools, and skills",
   "license": "MIT",
   "repository": {
