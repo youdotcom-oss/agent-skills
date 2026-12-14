@@ -1,6 +1,6 @@
 # Search and Extract integration reference
 
-On-demand reference for planning an integration that calls You.com Search or Extract — through hosted MCP or direct REST — from an inference provider, a BYOK local harness, an agent behind an MCP server, or an SDK/direct-API app. The steps below are the plan for that system. This skill searches and records them; it does not connect servers, install packages, or run the calls.
+On-demand reference for planning an integration that calls You.com Search or Extract — through hosted MCP or direct REST — from an inference provider, a BYOK local harness, an agent behind an MCP server, or an SDK/direct-API app.
 
 Distilled from an internal integration runbook. Concrete values below are the recommended starting baseline. Before implementation, verify volatile contract details — endpoint shapes, field enums and limits, override names, pricing — through the Docs MCP `searchDocs` tool. If Docs MCP is unavailable, use the canonical pages under https://you.com/docs/api-reference. When this file and live docs disagree, live docs win.
 

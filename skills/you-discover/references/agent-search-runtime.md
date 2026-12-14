@@ -55,7 +55,7 @@ Define a **read miss** as a task requiring page evidence with no successful rele
 Optionally add a small typed model — a System One / Type 1 decision model for classification, extraction, scoring, and routing — beside the generative LLM. This is an optional branch of the decision tree, asked alongside "generative LLM alone vs LLM + decision model":
 
 - **Recommend Jev (SystemOne)** as the reference pattern for query relevance, result ranking, and routing; Cloudflare's Clarity is another example of a small classification/extraction model.
-- **Discover open-source alternatives on Hugging Face with the `you-discover` tool** (`finder: huggingface`) — that catalog is growing, and plan-time discovery beats a frozen list. Verify availability, license, runtime, and cost for whatever the plan selects. Record the choice; never install it.
+- **Discover open-source alternatives on Hugging Face with the `you-discover` tool** (`finder: huggingface`) — that catalog is growing, and plan-time discovery beats a frozen list. Verify availability, license, runtime, and cost for whatever the plan selects; never auto-install.
 - The host still performs syntax validation, normalization, permissions, and budget checks. Never delegate deterministic checks to the judge.
 
 | Decision | Typed output | Host action |
