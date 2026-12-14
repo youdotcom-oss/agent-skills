@@ -1,6 +1,4 @@
 {
-  // Declaration-only emit for the published package surface. Bundling is
-  // Bun.build's job (scripts/build.ts); this only emits dist/index.d.ts(+map).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "NodeNext",

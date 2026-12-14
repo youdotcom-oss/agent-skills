@@ -1,6 +1,6 @@
 ---
 name: you-research
-description: "Multi-source research with citations using You.com. Use for questions that need several sources compared and synthesized, such as library or framework comparisons, tool and vendor evaluations, market research, or deep-dive reports. Routes between a cost-conscious agentic search loop and the one-shot `you-research` MCP tool."
+description: "Multi-source research with citations using You.com. Use for questions that need several sources compared and synthesized, such as library or framework comparisons, tool and vendor evaluations, market research, or deep-dive reports. Routes between a cost-conscious agentic search loop and the one-shot `you-research` MCP tool. Don't use for a single factual lookup (you-web), finance-specific data (you-finance), or designing an integration (you-discover)."
 compatibility: Requires network access and You.com MCP tools with OAuth or `YDC_API_KEY`.
 license: MIT
 metadata:
@@ -14,6 +14,12 @@ metadata:
 # You.com Research Routing
 
 Use this skill to choose the right You.com research path for the user's goal: agent-led search with `you-search` and `you-extract`, or one-shot cited synthesis with the `you-research` MCP tool.
+
+## Don't use for
+
+- A single factual lookup or reading one URL (`you-web`).
+- Finance-specific data (`you-finance`).
+- Designing an integration (`you-discover`).
 
 ## Prerequisites
 

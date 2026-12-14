@@ -1,6 +1,6 @@
 # Search and Extract integration reference
 
-On-demand reference for planning an integration that calls You.com Search or Extract — through hosted MCP or direct REST — from an inference provider, a BYOK local harness, an agent behind an MCP server, or an SDK/direct-API app.
+On-demand reference for planning an integration that calls You.com Search or Extract — through hosted MCP or direct REST — from an inference provider, a BYOK local harness, an agent behind an MCP server, or an SDK/direct-API app. The steps below are the plan for that system. This skill searches and records them; it does not connect servers, install packages, or run the calls.
 
 Distilled from an internal integration runbook. Concrete values below are the recommended starting baseline. Before implementation, verify volatile contract details — endpoint shapes, field enums and limits, override names, pricing — through the Docs MCP `searchDocs` tool. If Docs MCP is unavailable, use the canonical pages under https://you.com/docs/api-reference. When this file and live docs disagree, live docs win.
 
@@ -151,4 +151,4 @@ Use fixtures for failure and payload tests and a test key for live smoke tests; 
 - [ ] MCP structured and text JSON copies are not duplicated in model context; MCP error prose is not parsed as a success object.
 - [ ] Extract results are matched to their requested URL; an empty object, missing `contents`, or empty text does not count as a successful read. Handle MCP errors via `isError`; on direct REST, branch on `error.code` and `error.retryable`.
 - [ ] A live smoke test completes Search, selected Extract reads, and a source-linked answer on each enabled path.
-- [ ] If machine payments are enabled: the paid path uses the REST API (not MCP), a paid call returns content after the `402` retry, and no paid call is routed to an MCP tool.
+- [ ] If machine payments are enabled: the paid path uses the REST API (not MCP), each paid retry shows the USDC cost and waits for the user to confirm that charge before signing or resubmitting, a confirmed paid call returns content after the `402` retry, and no paid call is routed to an MCP tool.

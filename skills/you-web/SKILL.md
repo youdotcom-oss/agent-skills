@@ -17,6 +17,11 @@ Use `you-search` to discover web sources and `you-extract` to read specific URLs
 
 Build answers from read evidence, not snippets alone. Answer with citations from sources that actually support the claim. Always finish with a non-empty answer; if evidence is incomplete, give the best-supported partial answer and mark what remains unknown.
 
+## Don't use for
+
+- Multi-source synthesis and deep-dive reports (`you-research`).
+- Planning a You.com integration (`you-discover`).
+
 ## Search Pipeline
 
 ### Phase 1: Plan
@@ -53,7 +58,7 @@ If the environment has no `YDC_API_KEY` or OAuth sign-in, or if the connected se
 
 ## Machine payments (no key or OAuth)
 
-Keyless pay-per-request is a REST-only path: no MCP endpoint accepts payment. If the user needs x402/MPP machine payments, use the REST API instead; see the `you-discover` skill's machine payments reference.
+Keyless pay-per-request is a REST-only path: no MCP endpoint accepts payment. If the user needs x402/MPP machine payments, use the REST API instead; see the `you-discover` skill's machine payments reference. Before every paid retry, show the USDC cost (amount, rail, and endpoint) and wait for an explicit yes for that charge. Do not sign or resubmit without it.
 
 ## Evidence Rules
 

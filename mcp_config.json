@@ -1,18 +1,18 @@
 {
   "mcpServers": {
-    "Web search and fetch full access": {
+    "search": {
       "serverUrl": "https://api.you.com/mcp"
     },
-    "Research": {
+    "research": {
       "serverUrl": "https://api.you.com/mcp/research"
     },
-    "Finance Research": {
+    "finance": {
       "serverUrl": "https://api.you.com/mcp/finance"
     },
-    "Web search and fetch (keyless free)": {
+    "search-free": {
       "serverUrl": "https://api.you.com/mcp/free"
     },
-    "API Documentation search": {
+    "api-docs": {
       "serverUrl": "https://you.com/docs/_mcp/server"
     }
   }

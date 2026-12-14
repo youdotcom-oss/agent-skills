@@ -34,7 +34,7 @@ The free endpoint exposes `you-search`, `you-extract`, and `you-discover`. Compa
 
 ## Machine payments
 
-The free endpoint takes no payment, and neither does any other MCP endpoint. Keyless pay-per-request is a REST-only path (x402/MPP); see the `you-discover` skill's machine payments reference.
+The free endpoint takes no payment, and neither does any other MCP endpoint. Keyless pay-per-request is a REST-only path (x402/MPP); see the `you-discover` skill's machine payments reference. Before every paid retry, show the USDC cost (amount, rail, and endpoint) and wait for an explicit yes for that charge. Do not sign or resubmit without it.
 
 ## Safety
 
