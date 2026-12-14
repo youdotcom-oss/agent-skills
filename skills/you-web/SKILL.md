@@ -58,7 +58,7 @@ If the environment has no `YDC_API_KEY` or OAuth sign-in, or if the connected se
 
 ## Machine payments (no key or OAuth)
 
-Keyless pay-per-request is a REST-only path: no MCP endpoint accepts payment. If the user needs x402/MPP machine payments, use the REST API instead; see the `you-discover` skill's machine payments reference. Before every paid retry, show the USDC cost (amount, rail, and endpoint) and wait for an explicit yes for that charge. Do not sign or resubmit without it.
+Keyless pay-per-request is a REST-only path: no MCP endpoint accepts payment. If the user needs x402/MPP machine payments, use the REST API instead; see the `you-discover` skill's machine payments reference.
 
 ## Evidence Rules
 
