@@ -27,7 +27,7 @@ The You.com finance MCP endpoint must be reachable from the host:
 
 1. Call the `you-finance` MCP tool with the finance question. It covers company financials, SEC filings, earnings, guidance, analyst context, and valuation comparisons.
 2. If the `you-finance` tool is unavailable, tell the user what is missing, provide the setup options from the prerequisites above, and request approval before installing, connecting, or changing configuration.
-3. This skill is MCP-only. For keyless x402/MPP pay-per-request, use the REST API instead; see the `you-discover` skill's machine payments reference. Before every paid retry, show the USDC cost (amount, rail, and endpoint) and wait for an explicit yes for that charge. Do not sign or resubmit without it.
+3. This skill is MCP-only.
 
 ## When to use
 
