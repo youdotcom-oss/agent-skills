@@ -15,11 +15,11 @@ Execute web search over public and licensed data sources, webpage and PDF extrac
 
 | Server name | Endpoint | Tools | Default |
 | --- | --- | --- | --- |
-| `Web search and fetch full access` | `https://api.you.com/mcp` | `you-search`, `you-extract`, `you-balance`, `you-discover` | Enabled; OAuth |
-| `Web search and fetch (keyless free)` | `https://api.you.com/mcp/free` | `you-search`, `you-extract`, `you-discover` | Enabled; no key required |
-| `Research` | `https://api.you.com/mcp/research` | `you-research` | Enabled; OAuth |
-| `Finance Research` | `https://api.you.com/mcp/finance` | `you-finance` | Enabled; OAuth |
-| `API Documentation search` | `https://you.com/docs/_mcp/server` | `searchDocs` | Enabled; no key required |
+| `search` | `https://api.you.com/mcp` | `you-search`, `you-extract`, `you-balance`, `you-discover` | Enabled; OAuth |
+| `search-free` | `https://api.you.com/mcp/free` | `you-search`, `you-extract`, `you-discover` | Enabled; no key required |
+| `research` | `https://api.you.com/mcp/research` | `you-research` | Enabled; OAuth |
+| `finance` | `https://api.you.com/mcp/finance` | `you-finance` | Enabled; OAuth |
+| `api-docs` | `https://you.com/docs/_mcp/server` | `searchDocs` | Enabled; no key required |
 
 ## Sign in
 
@@ -27,9 +27,9 @@ On first use of an authenticated server, follow the browser prompt to sign in to
 
 If you prefer an API key, get one at [you.com/platform/api-keys](https://you.com/platform/api-keys). Set up a custom remote server for the endpoint you need in your personal [Antigravity MCP configuration](https://antigravity.google/docs/mcp) with the header `Authorization: Bearer <your-api-key>`. Disable the corresponding bundled server to avoid duplicate tools. Keep your API key out of project files and source control.
 
-Every bundled server is enabled by default, so `Web search and fetch full access` and `Web search and fetch (keyless free)` both expose `you-search`/`you-extract`. The free server is rate-limited and silently drops retrieval options, so prefer the authenticated server when signed in; disable whichever of the two you are not using in Antigravity's MCP manager to avoid duplicate tools.
+Every bundled server is enabled by default, so `search` and `search-free` both expose `you-search`/`you-extract`. Antigravity shows each tool as `mcp_youdotcom_<server>_<tool>`, for example `mcp_youdotcom_search_you-search`. The free server is rate-limited and silently drops retrieval options, so prefer the authenticated server when signed in; disable whichever of the two you are not using in Antigravity's MCP manager to avoid duplicate tools.
 
-Keyless pay-per-request is not available over MCP: no MCP endpoint accepts payment. If you need x402/MPP machine payments, call the You.com REST API directly instead of any MCP endpoint.
+Keyless pay-per-request is not available over MCP: no MCP endpoint accepts payment. If you need x402/MPP machine payments, call the You.com REST API directly instead of any MCP endpoint. Show the USDC cost and wait for an explicit yes before every paid retry.
 
 ## Try it
 

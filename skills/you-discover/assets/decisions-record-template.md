@@ -26,7 +26,7 @@ Copy this file, rename it for the target being planned, and fill it in during th
 | Decision model, if System One (named model, license, runtime, calibration plan) | | | |
 | Context (per-response byte limit, combined input-token limit, output headroom) | | | |
 | Reliability (deadlines, retry limits, partial-result handling, judge fallback) | | | |
-| Machine payments, if needed (x402 / MPP over REST, per endpoint) | | | |
+| Machine payments, if needed (x402 / MPP over REST, per endpoint; show the USDC cost and confirm before every paid retry) | | | |
 
 ## Open blockers
 
@@ -41,6 +41,7 @@ Copy this file, rename it for the target being planned, and fill it in during th
 - [ ] Implement the search runtime from the seed pattern: highlights search, deduplication, selected-page reads, context limits, cited answer.
 - [ ] If System One: wire the judge behind host checks with the deterministic discipline as fallback.
 - [ ] Add bounded retries, deadlines, sanitized logging (no keys), and partial-result handling.
+- [ ] If machine payments are enabled: show the USDC cost and wait for confirmation before every paid retry. Never sign or resubmit without that yes.
 
 ## Acceptance checks
 

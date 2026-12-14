@@ -4,6 +4,15 @@ On-demand reference for keyless pay-per-request: a client pays in USDC for a You
 
 **Machine payments are a REST-only path.** The MCP server does not accept payment, so no MCP tool is payable. Use the REST API directly for x402 or MPP; use MCP when the caller can authenticate with `YDC_API_KEY` or OAuth.
 
+## Confirm before every paid retry
+
+This is a hard requirement for any client that follows this reference, including an agent carrying out the flow:
+
+- After a `402`, show the user the cost in USDC, the rail (x402 on Base or Solana, or MPP on Tempo), and the endpoint.
+- Wait for an explicit yes for that charge. Only then sign and retry.
+- Do this before every paid retry. A previous yes, a `MAX_USDC` cap, and `DRY=1` do not authorize the next charge.
+- If the user does not confirm, stop. Do not sign, submit, or resubmit.
+
 Two protocols are supported and differ by rail. Confirm current coverage, endpoints, and pricing with the Docs MCP `searchDocs` tool before coding (canonical pages under https://you.com/docs/api-reference):
 
 - **x402** — pays in USDC on Base or Solana over the HTTP `402` flow. The steps below are the x402 v2 shape.
@@ -11,13 +20,14 @@ Two protocols are supported and differ by rail. Confirm current coverage, endpoi
 
 Both currently cover the Web Search and Finance Research APIs. Verify the MPP request/response contract separately; do not assume it matches x402.
 
-## The 5-step x402 flow
+## The x402 flow
 
 1. **`402 Payment Required`** — `POST` to the paid endpoint with no payment returns `402`. The priced requirements travel in a `payment-required` response header (x402 v2), not the JSON body.
-2. **Sign EIP-3009 authorization** — the client signs an off-chain authorization; the payer sends no on-chain transaction and pays no gas. A facilitator settles the payment on Base.
-3. **Settled on Base** — retry the original request with the payment attached. The settlement receipt comes back in a `payment-response` header (`success`, `transaction`). Paid report endpoints then return a job id and a poll URL; simpler endpoints return the result directly.
-4. **SIWX (CAIP-122) auth on the result URL** — if the result endpoint is SIWX-gated (confirm in Docs MCP), prove the same wallet paid with a base64-encoded `SIGN-IN-WITH-X` header.
-5. **Result poll or direct read** — managed report endpoints are async (roughly 1-3 minutes); poll until the status is terminal. Priced search/contents calls return the result on the retry.
+2. **Show the cost and confirm** — show the USDC amount, the rail, and the endpoint, then wait for an explicit yes for this charge. Stop without signing if the user does not confirm. Repeat this gate for every later paid retry.
+3. **Sign EIP-3009 authorization** — only after that yes, the client signs an off-chain authorization; the payer sends no on-chain transaction and pays no gas. A facilitator settles the payment on Base.
+4. **Settled on Base** — retry the original request with the payment attached. The settlement receipt comes back in a `payment-response` header (`success`, `transaction`). Paid report endpoints then return a job id and a poll URL; simpler endpoints return the result directly.
+5. **SIWX (CAIP-122) auth on the result URL** — if the result endpoint is SIWX-gated (confirm in Docs MCP), prove the same wallet paid with a base64-encoded `SIGN-IN-WITH-X` header.
+6. **Result poll or direct read** — managed report endpoints are async (roughly 1-3 minutes); poll until the status is terminal. Priced search/contents calls return the result on the retry. A poll or retry that returns a new `402` is a new charge: show that cost and confirm again before signing.
 
 ## Dependencies and the version trap
 
@@ -27,6 +37,7 @@ Use `@x402/fetch@2.x` with `@x402/evm`, `@x402/extensions`, and `viem`. Do **not
 
 Treat these as hard requirements, not suggestions:
 
+- **Show the cost and confirm before every paid retry.** Read the price from the `402`, show the USDC amount, rail, and endpoint, and wait for an explicit yes for that charge. Do not sign, submit, or resubmit without it. A cap or an earlier yes does not carry forward.
 - **Requirements live in a header, not the body.** x402 v2 returns payment requirements in the `payment-required` response header. Reading them from the JSON body is the v1 bug that breaks `x402-fetch@1.x`.
 - **The SIWX challenge comes back in a `401` JSON body**, not a `402` header, so the stock `wrapFetchWithSIWx` helper does not fire. Read `body['sign-in-with-x']` yourself. This applies only where the result endpoint is SIWX-gated; confirm the result-auth model in Docs MCP.
 - **Not every `401` is a SIWX challenge.** Rate limits and proxy errors also return `401`. Check for `supportedChains` before treating a `401` as a challenge; fail fast otherwise.
@@ -38,8 +49,8 @@ Treat these as hard requirements, not suggestions:
 
 ## Spend discipline
 
-- Enforce a hard `MAX_USDC` cap and check it **before** a signature exists. If the offered price exceeds the cap, stop without signing.
-- `DRY=1` is a rehearsal mode: sign the payment and stop before submitting it, so the user can verify the signed header without spending.
+- Enforce a hard `MAX_USDC` cap and check it **before** a signature exists. If the offered price exceeds the cap, stop without signing. The cap is a ceiling, not consent: a price under the cap still needs the confirmation above.
+- `DRY=1` is a rehearsal mode: after the user has seen the cost and agreed to a no-spend rehearsal, sign the payment and stop before submitting it, so the user can verify the signed header without spending. Do not treat `DRY=1` as permission to submit.
 
 ## Skeleton
 
@@ -52,6 +63,9 @@ selectWithCap(version, requirements)
   -> pick exact / eip155:8453, fail if none
   -> usdc = amount / 1e6; throw if usdc > MAX_USDC
   -> return chosen requirement
+show the user the USDC amount, rail, and endpoint
+wait for an explicit yes for this charge
+  -> if the user does not confirm: stop without signing
 sign EIP-3009 authorization (no gas; facilitator settles)
   -> if DRY=1: log signed header, exit 0
 retry request with payment attached

@@ -27,7 +27,7 @@ The You.com finance MCP endpoint must be reachable from the host:
 
 1. Call the `you-finance` MCP tool with the finance question. It covers company financials, SEC filings, earnings, guidance, analyst context, and valuation comparisons.
 2. If the `you-finance` tool is unavailable, tell the user what is missing, provide the setup options from the prerequisites above, and request approval before installing, connecting, or changing configuration.
-3. This skill is MCP-only. For keyless x402/MPP pay-per-request, use the REST API instead; see the `you-discover` skill's machine payments reference.
+3. This skill is MCP-only.
 
 ## When to use
 
@@ -35,11 +35,12 @@ The You.com finance MCP endpoint must be reachable from the host:
 - Company financials, filings, earnings, guidance, analyst context, or valuation comparisons.
 - Market, sector, ETF, macro, rates, commodities, or crypto questions where finance-specific sources are expected.
 
-## When not to use
+## Don't use for
 
 - General web search: use `you-web` and `you-search`.
 - Reading arbitrary URLs: use `you-web` and `you-extract`.
 - Non-financial deep research: use `you-research`.
+- Integration planning: use `you-discover`.
 - Quick non-research finance lookups where `you-web` or `you-search` is sufficient.
 
 ## Answering rules
