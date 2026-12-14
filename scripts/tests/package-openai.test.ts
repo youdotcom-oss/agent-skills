@@ -37,6 +37,6 @@ test('builds a portable Agent Plugins archive with a single MCP server and compl
   expect(openai.review.demo_recording_url).toBeUndefined()
 
   const icon = await $`unzip -p ${zip} assets/you-icon.svg`.text()
-  expect(icon).toContain('width="128" height="128" viewBox="0 0 128 128"')
+  expect(icon).toContain('width="64" height="64" viewBox="0 0 64 64"')
   expect(icon).not.toMatch(/(?:href|script|foreignObject)/)
 })
