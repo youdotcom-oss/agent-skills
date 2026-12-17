@@ -28,7 +28,7 @@ The You.com MCP endpoint must be reachable from the host:
 
 ## Managed research with the you-research MCP tool
 
-Call the `you-research` MCP tool when the user wants a synthesized answer with citations in one step. It runs You.com's managed research pipeline and returns a concise answer with inline citations and source metadata, so the host does not orchestrate multi-step search itself.
+Call the `you-research` MCP tool when the user wants a synthesized answer with citations in one step. It runs You.com's managed research pipeline and returns an answer with inline citations and source metadata, so the host does not orchestrate multi-step search itself. Research depth is configurable.
 
 This skill is MCP-only. Managed research requires authentication (OAuth or `YDC_API_KEY`); it has no keyless free or machine-payment (x402/MPP) path.
 

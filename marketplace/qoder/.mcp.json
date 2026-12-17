@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "youdotcom-free": {
+      "url": "https://api.you.com/mcp/free"
+    },
+    "youdotcom": {
+      "url": "https://api.you.com/mcp",
+      "headers": {
+        "X-Allowed-Tools": "you-search,you-extract,you-research,you-finance,you-balance,you-discover"
+      },
+      "oauth": {
+        "enabled": true
+      }
+    }
+  }
+}

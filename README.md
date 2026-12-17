@@ -226,3 +226,7 @@ MIT, see [LICENSE](./LICENSE).
 ## Submit to the OpenAI plugin directory
 
 See [OpenAI marketplace submission](docs/openai-submission.md) for the dedicated web-search ZIP (portable Agent Plugins format), proposed review cases, and remaining publisher requirements. Publish runs attach it to the dated GitHub release; build locally with `bun scripts/package-openai.ts`. The existing multi-platform package retains all skills and MCP endpoints.
+
+## Qoder marketplace package
+
+The [Qoder plugin](marketplace/qoder/README.md) uses keyless You.com Search and Extract by default, including for public PDFs. Paid Search, Extract, and managed Research are optional and use Qoder's You.com sign-in. Build `dist/youdotcom-qoder-1.0.0.zip` with `bun scripts/package-qoder.ts`. See the [Qoder submission checklist](docs/qoder-submission.md) for release gates.
