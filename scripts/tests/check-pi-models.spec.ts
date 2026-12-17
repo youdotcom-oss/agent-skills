@@ -36,6 +36,7 @@ describe('Pi public model catalog', () => {
     ['duplicate', page(row(model.id) + row(model.id))],
     ['renamed columns', page(row(model.id)).replace('Cached', 'Output')],
     ['invalid price', page(row(model.id)).replace('$0.00', 'N/A')],
+    ['overflowing price', page(row(model.id)).replace('$0.00', `$${'9'.repeat(400)}`)],
     ['invalid discounted price', page(row(model.id)).replace('$0.015', 'Was $0.025, now N/A')],
     ['invalid link', page(row('../other'))],
   ])('rejects malformed catalog data (%s) instead of reporting drift', (_name, html) => {

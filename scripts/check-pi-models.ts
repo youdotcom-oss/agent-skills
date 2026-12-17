@@ -10,9 +10,11 @@ type Model = { id: string; cost: Record<(typeof prices)[number], number> }
 const parsePrice = (cell: string): number | undefined => {
   const text = cell.replace(/\s+/g, '')
   const plain = /^\$(\d+(?:\.\d+)?)$/.exec(text)
-  if (plain) return Number(plain[1])
-  const promo = /^Was\$\d+(?:\.\d+)?,now\$(\d+(?:\.\d+)?)$/.exec(text)
-  return promo ? Number(promo[1]) : undefined
+  const promo = plain ? undefined : /^Was\$\d+(?:\.\d+)?,now\$(\d+(?:\.\d+)?)$/.exec(text)
+  const raw = plain?.[1] ?? promo?.[1]
+  if (raw === undefined) return undefined
+  const amount = Number(raw)
+  return Number.isFinite(amount) ? amount : undefined
 }
 
 // The public table is keyless. GET /v1/models requires a key and reflects that key's access.
