@@ -12,15 +12,15 @@
 import type { WebSearchProvider, WebSearchRequest, WebSearchResult, WebSearchSource } from '@deepseek-ai/dsh-web'
 import { WebError } from '@deepseek-ai/dsh-web'
 import { buildClientInfoHeader } from './attribution.ts'
-import { extractYouComErrorMessage } from './error-message.ts'
+import { extractYouDotComErrorMessage } from './error-message.ts'
 import { fetchWithOneRetry, isAbortError, isValidBaseUrl, resolveApiUrl } from './shared.ts'
-import type { YouComKnowledgeEntry, YouComSearchResponse, YouComSearchResultEntry } from './types.ts'
+import type { YouDotComKnowledgeEntry, YouDotComSearchResponse, YouDotComSearchResultEntry } from './types.ts'
 
 /** Stable id this provider registers under. */
-export const YOUCOM_PROVIDER_ID = 'youcom'
+export const YOU_DOT_COM_PROVIDER_ID = 'youdotcom'
 
 /** Default You.com API endpoint base; `/v1/search` is appended. */
-export const YOUCOM_DEFAULT_BASE_URL = 'https://ydc-index.io'
+export const YOU_DOT_COM_DEFAULT_BASE_URL = 'https://ydc-index.io'
 
 /**
  * You.com's public, unauthenticated free endpoint, which exposes `you-search`,
@@ -29,7 +29,7 @@ export const YOUCOM_DEFAULT_BASE_URL = 'https://ydc-index.io'
  * server, so the URL lives here as the single source of truth rather than being
  * duplicated.
  */
-export const YOUCOM_FREE_MCP_URL = 'https://api.you.com/mcp/free'
+export const YOU_DOT_COM_FREE_MCP_URL = 'https://api.you.com/mcp/free'
 
 /** The tool name this provider calls on the free endpoint. */
 const FREE_SEARCH_TOOL_NAME = 'you-search'
@@ -38,7 +38,7 @@ const FREE_SEARCH_TOOL_NAME = 'you-search'
 const MCP_REQUEST_ID = 1
 
 /** Resolved provider options (the plugin's `apply` supplies env-var and constant defaults). */
-export interface YouComSearchProviderOptions {
+export interface YouDotComSearchProviderOptions {
   /** You.com API key. Empty/absent falls back to the keyless free endpoint below. */
   apiKey: string
   /** Endpoint base; `/v1/search` is appended. Only used when `apiKey` is set. */
@@ -126,15 +126,15 @@ function findTextBlock(content: readonly McpContentBlock[] | undefined): string 
  * `structuredContent` (already-parsed JSON), falling back
  * to parsing the `content[0].text` block — the same envelope shape `/v1/search` returns.
  */
-function extractSearchResponse(result: McpJsonRpcMessage['result']): YouComSearchResponse | undefined {
+function extractSearchResponse(result: McpJsonRpcMessage['result']): YouDotComSearchResponse | undefined {
   if (result === undefined) return undefined
   if (typeof result.structuredContent === 'object' && result.structuredContent !== null) {
-    return result.structuredContent as YouComSearchResponse
+    return result.structuredContent as YouDotComSearchResponse
   }
   const text = findTextBlock(result.content)
   if (text === undefined) return undefined
   try {
-    return JSON.parse(text) as YouComSearchResponse
+    return JSON.parse(text) as YouDotComSearchResponse
   } catch {
     return undefined
   }
@@ -148,7 +148,7 @@ function extractSearchResponse(result: McpJsonRpcMessage['result']): YouComSearc
  * @param entry - one entry of `results.web[]` or `results.news[]`.
  * @returns the normalized source, or `undefined` when the entry has no URL.
  */
-export function mapYouComResult(entry: YouComSearchResultEntry): WebSearchSource | undefined {
+export function mapYouDotComResult(entry: YouDotComSearchResultEntry): WebSearchSource | undefined {
   if (entry.url == null || entry.url.length === 0) return undefined
   const snippet = entry.snippets?.find((candidate) => candidate.trim().length > 0) ?? entry.description
   return {
@@ -171,7 +171,7 @@ export function mapYouComResult(entry: YouComSearchResultEntry): WebSearchSource
  * than fail on a future kind), and a blank description is skipped along with its
  * credits.
  */
-function mapKnowledgeContent(knowledge: readonly YouComKnowledgeEntry[] | undefined): string | undefined {
+function mapKnowledgeContent(knowledge: readonly YouDotComKnowledgeEntry[] | undefined): string | undefined {
   if (knowledge === undefined || knowledge.length === 0) return undefined
   const parts: string[] = []
   const credits: string[] = []
@@ -196,11 +196,11 @@ function mapKnowledgeContent(knowledge: readonly YouComKnowledgeEntry[] | undefi
  *
  * @param response - the parsed `POST /v1/search` response body.
  * @param includeNews - whether `results.news[]` is merged in after `results.web[]`.
- * @returns the normalized result; URL-less entries are dropped ({@link mapYouComResult}).
+ * @returns the normalized result; URL-less entries are dropped ({@link mapYouDotComResult}).
  */
-export function mapYouComSearchResponse(response: YouComSearchResponse, includeNews: boolean): WebSearchResult {
+export function mapYouDotComSearchResponse(response: YouDotComSearchResponse, includeNews: boolean): WebSearchResult {
   const entries = [...(response.results?.web ?? []), ...(includeNews ? (response.results?.news ?? []) : [])]
-  const sources = entries.map(mapYouComResult).filter((source): source is WebSearchSource => source !== undefined)
+  const sources = entries.map(mapYouDotComResult).filter((source): source is WebSearchSource => source !== undefined)
   const content = mapKnowledgeContent(response.results?.knowledge)
   // `content` carries the licensed answer text when knowledge results are present; otherwise it
   // is omitted (You.com's search endpoint returns no generated answer). The web service owns the
@@ -209,10 +209,10 @@ export function mapYouComSearchResponse(response: YouComSearchResponse, includeN
 }
 
 /** The You.com-backed search provider. */
-export class YouComSearchProvider implements WebSearchProvider {
-  readonly id = YOUCOM_PROVIDER_ID
+export class YouDotComSearchProvider implements WebSearchProvider {
+  readonly id = YOU_DOT_COM_PROVIDER_ID
 
-  constructor(private readonly options: YouComSearchProviderOptions) {}
+  constructor(private readonly options: YouDotComSearchProviderOptions) {}
 
   available(): boolean {
     // Only the endpoint the active path actually calls needs to be a valid URL: baseURL is
@@ -257,7 +257,7 @@ export class YouComSearchProvider implements WebSearchProvider {
       let message = `You.com API error (HTTP ${status})`
       try {
         const parsed: unknown = await response.json()
-        const detail = extractYouComErrorMessage(parsed)
+        const detail = extractYouDotComErrorMessage(parsed)
         if (detail !== undefined) message = detail
       } catch (error: unknown) {
         // An abort fired mid-body must surface as WEB_ABORTED, not be swallowed
@@ -271,8 +271,8 @@ export class YouComSearchProvider implements WebSearchProvider {
     }
 
     try {
-      const payload = (await response.json()) as YouComSearchResponse
-      return mapYouComSearchResponse(payload, this.options.includeNews)
+      const payload = (await response.json()) as YouDotComSearchResponse
+      return mapYouDotComSearchResponse(payload, this.options.includeNews)
     } catch (error: unknown) {
       if (isAbortError(error)) throw new WebError('You.com search aborted', 'WEB_ABORTED', { cause: error })
       throw new WebError(`You.com returned an unprocessable response body: ${String(error)}`, 'WEB_PROVIDER_ERROR', {
@@ -284,7 +284,7 @@ export class YouComSearchProvider implements WebSearchProvider {
   /**
    * Keyless fallback: calls `you-search` on You.com's public, unauthenticated free endpoint
    * (an anonymous, rate-limited `tools/call`, SSE-framed) instead of the keyed REST endpoint.
-   * MINIMAL: `YouComFetchProvider` stays key-gated even though the free endpoint now exposes
+   * MINIMAL: `YouDotComFetchProvider` stays key-gated even though the free endpoint now exposes
    * `you-extract`; wiring a keyless fetch path is a separate upgrade.
    *
    * The bare `tools/call` (no `initialize` handshake) relies on observed, undocumented server
@@ -386,7 +386,7 @@ export class YouComSearchProvider implements WebSearchProvider {
     if (payload === undefined) {
       throw new WebError('You.com keyless search returned an unprocessable tool result', 'WEB_PROVIDER_ERROR')
     }
-    return mapYouComSearchResponse(payload, this.options.includeNews)
+    return mapYouDotComSearchResponse(payload, this.options.includeNews)
   }
 }
 

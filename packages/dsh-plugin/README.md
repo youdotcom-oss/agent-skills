@@ -27,21 +27,21 @@ Set `YDC_API_KEY` in the environment for the authenticated servers (get one at [
 
 ## What it configures
 
-- Skills from `./skills`: `you-research`, `you-finance`, and `you-discover`, registered under the `youcom` skill provider name. `you-web` is excluded at build time: it teaches the MCP tool names `you-search`/`you-extract`, which don't exist here (the keyed `you` MCP server is not mounted — its search/fetch tools duplicate the native `web_search`/`web_fetch` providers).
+- Skills from `./skills`: `you-research`, `you-finance`, and `you-discover`, registered under the `youdotcom` skill provider name. `you-web` is excluded at build time: it teaches the MCP tool names `you-search`/`you-extract`, which don't exist here (the keyed `you` MCP server is not mounted — its search/fetch tools duplicate the native `web_search`/`web_fetch` providers).
 - MCP server `you-discover`: no-auth discovery (`https://api.you.com/mcp/free?tools=you-discover`)
 - MCP server `you-finance`: finance tools
 - MCP server `you-research`: one-shot cited research synthesis
 - MCP server `you-docs`: You.com docs search
-- Web search provider: registers into `ctx.web` and is pinned by the shipped patch as `searchProvider: youcom` (keyless path; keyed path activates when `YDC_API_KEY` is present)
+- Web search provider: registers into `ctx.web` and is pinned by the shipped patch as `searchProvider: youdotcom` (keyless path; keyed path activates when `YDC_API_KEY` is present)
 
 The MCP servers provide the tools. The skills explain when and how to use them safely.
 
 ## Configuration
 
-The plugin takes an optional config. Every field defaults when omitted, so the shipped bundle patch needs no config. Set fields on the `youcom-skills` row in your profile's `cordis.patch.yml`:
+The plugin takes an optional config. Every field defaults when omitted, so the shipped bundle patch needs no config. Set fields on the `youdotcom-skills` row in your profile's `cordis.patch.yml`:
 
 ```yaml
-- id: youcom-skills
+- id: youdotcom-skills
   config:
     apiKey: sk-…
     numResults: 10
@@ -62,7 +62,7 @@ The plugin takes an optional config. Every field defaults when omitted, so the s
 - `you-discover` and `you-docs` do not require `$YDC_API_KEY`.
 - `you-finance` and `you-research` send `Authorization: Bearer $YDC_API_KEY` when the variable is set. An authenticated server with no key still mounts — `failOnStartupError: false` degrades a failed connection to zero tools from that server rather than blocking the rest of the profile.
 - Search and page contents go through the native `web_search`/`web_fetch` tools (provider-backed), not through mounted MCP tools — there is no duplicate search surface.
-- The keyed search path activates when `YDC_API_KEY` is present; without it, the keyless free MCP profile handles `web_search`. The keyed `fetchProvider` (`youcom`) is opt-in — see `cordis.patch.yml` for how to add `fetchProvider: youcom` to the `web` row's `config` (note: patch `config` is a whole-row replacement; restate `fetchProvider: http` unless you intend to change it).
+- The keyed search path activates when `YDC_API_KEY` is present; without it, the keyless free MCP profile handles `web_search`. The keyed `fetchProvider` (`youdotcom`) is opt-in — see `cordis.patch.yml` for how to add `fetchProvider: youdotcom` to the `web` row's `config` (note: patch `config` is a whole-row replacement; restate `fetchProvider: http` unless you intend to change it).
 
 ## Requirements
 

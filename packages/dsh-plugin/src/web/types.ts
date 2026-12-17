@@ -10,7 +10,7 @@
  * Field names are snake_case because they reflect the literal wire shape; the response is
  * parsed directly with no SDK deserialization layer in between.
  */
-export interface YouComSearchResultEntry {
+export interface YouDotComSearchResultEntry {
   url: string
   title?: string
   description?: string
@@ -25,7 +25,7 @@ export interface YouComSearchResultEntry {
  * `WebSearchResult` has no slot for them (`title` prefixes `description`, and
  * `as_of` is optional and typically restated in the prose).
  */
-export interface YouComKnowledgeEntry {
+export interface YouDotComKnowledgeEntry {
   /** Kind of knowledge result; `answer` is the only value currently returned. */
   type: string
   /** Answer prose; present on `type: "answer"` entries. */
@@ -39,11 +39,11 @@ export interface YouComKnowledgeEntry {
 }
 
 /** You.com's search response envelope (`POST /v1/search`). */
-export interface YouComSearchResponse {
+export interface YouDotComSearchResponse {
   results?: {
-    web?: YouComSearchResultEntry[]
-    news?: YouComSearchResultEntry[]
-    knowledge?: YouComKnowledgeEntry[]
+    web?: YouDotComSearchResultEntry[]
+    news?: YouDotComSearchResultEntry[]
+    knowledge?: YouDotComKnowledgeEntry[]
   }
 }
 
@@ -52,7 +52,7 @@ export interface YouComSearchResponse {
  * an array of these — one per requested URL, in request order — even for a
  * single-URL request.
  */
-export interface YouComContentsResponse {
+export interface YouDotComContentsResponse {
   url?: string
   title?: string
   html?: string | null

@@ -18,7 +18,7 @@ import {
 import { getAgentDir, readStoredCredential } from '@earendil-works/pi-coding-agent'
 import snapshot from './models.json' with { type: 'json' }
 
-const PROVIDER_ID = 'youcom'
+const PROVIDER_ID = 'youdotcom'
 const BASE_URL = 'https://api.you.com/v1'
 const API_KEY_ENV = 'YDC_API_KEY'
 const MODELS_TIMEOUT_MS = 15_000
@@ -36,7 +36,7 @@ const CLIENT_INFO_HEADER = 'X-Client-Info'
 // does not record this header yet; Pi's own User-Agent (pi/<version>) is recorded today.
 const CLIENT_INFO = 'harness; client=pi'
 
-type YoucomModel = Model<'openai-completions'>
+type YouDotComModel = Model<'openai-completions'>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -54,9 +54,9 @@ const tokenLimit = (value: unknown, fallback: number) =>
  *
  * @public
  */
-export const SNAPSHOT_MODELS: YoucomModel[] = (snapshot as Omit<YoucomModel, 'api' | 'provider' | 'baseUrl'>[]).map(
-  (model) => ({ ...model, api: 'openai-completions', provider: 'youcom', baseUrl: BASE_URL }),
-)
+export const SNAPSHOT_MODELS: YouDotComModel[] = (
+  snapshot as Omit<YouDotComModel, 'api' | 'provider' | 'baseUrl'>[]
+).map((model) => ({ ...model, api: 'openai-completions', provider: 'youdotcom', baseUrl: BASE_URL }))
 
 const publicModels = new Map(SNAPSHOT_MODELS.map((model) => [model.id, model]))
 
@@ -71,7 +71,7 @@ const price = (value: unknown, fallback: number) => {
  * Applies one `/v1/models` entry to its snapshot model: display name, limits, image input, and
  * prices. A missing field keeps the snapshot value.
  */
-const toYoucomModel = (entry: Record<string, unknown>, base: YoucomModel): YoucomModel => {
+const toYouDotComModel = (entry: Record<string, unknown>, base: YouDotComModel): YouDotComModel => {
   const input = isRecord(entry.capabilities) ? entry.capabilities.input : undefined
   const pricing = isRecord(entry.pricing) ? entry.pricing : {}
   const contextWindow = tokenLimit(entry.max_input_tokens, base.contextWindow)
@@ -113,12 +113,12 @@ const toYoucomModel = (entry: Record<string, unknown>, base: YoucomModel): Youco
  *
  * @public
  */
-export const fetchYoucomModels = async (
+export const fetchYouDotComModels = async (
   key: string,
   baseUrl: string,
   signal: AbortSignal,
   timeoutMs = MODELS_TIMEOUT_MS,
-): Promise<YoucomModel[]> => {
+): Promise<YouDotComModel[]> => {
   const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
     headers: { accept: 'application/json', authorization: `Bearer ${key}` },
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
@@ -132,7 +132,7 @@ export const fetchYoucomModels = async (
   return (body.data as unknown[]).flatMap((entry) => {
     if (!isRecord(entry) || typeof entry.id !== 'string') return []
     const base = publicModels.get(entry.id)
-    return base ? [toYoucomModel(entry, base)] : []
+    return base ? [toYouDotComModel(entry, base)] : []
   })
 }
 
@@ -145,7 +145,7 @@ const withClientInfo = (options: StreamOptions | undefined): StreamOptions | und
     : { ...options, headers: { ...options?.headers, [CLIENT_INFO_HEADER]: CLIENT_INFO } }
 
 /** Adds the `X-Client-Info` attribution header unless the caller already set one. */
-const withYoucomClientInfo = (streams: ProviderStreams): ProviderStreams => ({
+const withYouDotComClientInfo = (streams: ProviderStreams): ProviderStreams => ({
   ...streams,
   stream: (model, context, options) => streams.stream(model, context, withClientInfo(options)),
   streamSimple: (model, context, options) => streams.streamSimple(model, context, withClientInfo(options)),
@@ -181,18 +181,20 @@ const keyFingerprint = (key: string) => createHash('sha256').update(key).digest(
  */
 const hasSavedResult = (key: string) => {
   const saved = (
-    readJson('models-store.json') as { youcom?: { models?: unknown; checkedAt?: unknown; etag?: unknown } } | undefined
-  )?.youcom
+    readJson('models-store.json') as
+      | { youdotcom?: { models?: unknown; checkedAt?: unknown; etag?: unknown } }
+      | undefined
+  )?.youdotcom
   if (!Array.isArray(saved?.models) || saved.etag !== keyFingerprint(key)) return false
   if (saved.models.length > 0) return true
   const age = typeof saved.checkedAt === 'number' ? Date.now() - saved.checkedAt : -1
   return age >= 0 && age < NO_ACCESS_RECHECK_MS
 }
 
-/** The `providers.youcom` entry of Pi's models.json, if any. */
+/** The `providers.youdotcom` entry of Pi's models.json, if any. */
 const configuredProvider = () =>
-  (readJson('models.json') as { providers?: { youcom?: { baseUrl?: unknown; apiKey?: unknown } } } | undefined)
-    ?.providers?.youcom
+  (readJson('models.json') as { providers?: { youdotcom?: { baseUrl?: unknown; apiKey?: unknown } } } | undefined)
+    ?.providers?.youdotcom
 
 // A models.json or auth.json value with `$NAME` / `${NAME}` references resolved, as Pi does.
 // `$$` and `$!` are a literal `$` and `!`. Undefined when a referenced variable is unset.
@@ -226,7 +228,7 @@ const resolveKey = (saved: RefreshModelsContext['credential']) => {
   return process.env[API_KEY_ENV]
 }
 
-/** The base URL, honoring a `providers.youcom.baseUrl` override in Pi's models.json. */
+/** The base URL, honoring a `providers.youdotcom.baseUrl` override in Pi's models.json. */
 const configuredBaseUrl = () => {
   const override = configuredProvider()?.baseUrl
   return typeof override === 'string' && override ? override : BASE_URL
@@ -242,24 +244,24 @@ const configuredBaseUrl = () => {
  * print-mode starts.
  *
  * @param options - `initialModels` seeds the list before the first refresh, and `initialKey`
- *   identifies the key that authorized that seed; see {@link loadYoucomProvider}.
+ *   identifies the key that authorized that seed; see {@link loadYouDotComProvider}.
  * @returns the provider to pass to `pi.registerProvider()`.
  *
  * @public
  */
-export const youcomProvider = (
-  options: { initialModels?: YoucomModel[]; initialKey?: string } = {},
+export const youdotcomProvider = (
+  options: { initialModels?: YouDotComModel[]; initialKey?: string } = {},
 ): Provider<'openai-completions'> => {
-  let models: YoucomModel[] = options.initialModels ?? []
+  let models: YouDotComModel[] = options.initialModels ?? []
   // The load-time check result, saved by the next refresh. Cleared only once Pi accepts the save
   // (a superseded refresh is rejected), so a later refresh never writes it over a newer result.
   let unsaved = options.initialModels
-  const streams = withYoucomClientInfo(openAICompletionsApi())
+  const streams = withYouDotComClientInfo(openAICompletionsApi())
 
   // An empty list is saved too: it records "no inference access" with its time and key, so the
   // next start with that key can skip the blocking check (see hasSavedResult). The key's
   // fingerprint goes in etag, the store's opaque string field.
-  const publish = (context: RefreshModelsContext, fetched: YoucomModel[], key: string | undefined) =>
+  const publish = (context: RefreshModelsContext, fetched: YouDotComModel[], key: string | undefined) =>
     context.publish({
       persist: { models: fetched, checkedAt: Date.now(), ...(key ? { etag: keyFingerprint(key) } : {}) },
       update: () => {
@@ -304,7 +306,7 @@ export const youcomProvider = (
       if (context.allowNetwork) {
         // The provider has only API-key auth, so Pi never passes an OAuth credential here.
         if (!key || context.signal.aborted) return
-        await publish(context, await fetchYoucomModels(key, baseUrl, context.signal), key)
+        await publish(context, await fetchYouDotComModels(key, baseUrl, context.signal), key)
       }
     },
     stream: (model, context, options) => streams.stream(model, context, options),
@@ -325,15 +327,15 @@ export const youcomProvider = (
  *
  * @public
  */
-export const loadYoucomProvider = async (): Promise<Provider<'openai-completions'>> => {
+export const loadYouDotComProvider = async (): Promise<Provider<'openai-completions'>> => {
   const key = resolveKey(readStoredCredential(PROVIDER_ID))
-  if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youcomProvider({ initialKey: key })
+  if (!key || process.env.PI_OFFLINE || hasSavedResult(key)) return youdotcomProvider({ initialKey: key })
   // Never block or fail startup: on a network error the background network refresh retries.
-  const initialModels = await fetchYoucomModels(
+  const initialModels = await fetchYouDotComModels(
     key,
     configuredBaseUrl(),
     new AbortController().signal,
     FIRST_RUN_TIMEOUT_MS,
   ).catch(() => undefined)
-  return youcomProvider({ initialModels, initialKey: key })
+  return youdotcomProvider({ initialModels, initialKey: key })
 }

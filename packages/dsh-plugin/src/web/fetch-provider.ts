@@ -9,18 +9,18 @@
 import type { WebFetchProvider, WebFetchRequest, WebFetchResult } from '@deepseek-ai/dsh-web'
 import { WebError } from '@deepseek-ai/dsh-web'
 import { buildClientInfoHeader } from './attribution.ts'
-import { extractYouComErrorMessage } from './error-message.ts'
+import { extractYouDotComErrorMessage } from './error-message.ts'
 import { fetchWithOneRetry, isAbortError, isValidBaseUrl, resolveApiUrl } from './shared.ts'
-import type { YouComContentsResponse } from './types.ts'
+import type { YouDotComContentsResponse } from './types.ts'
 
 /** Stable id this provider registers under. */
-export const YOUCOM_FETCH_PROVIDER_ID = 'youcom'
+export const YOU_DOT_COM_FETCH_PROVIDER_ID = 'youdotcom'
 
 /** Default You.com API endpoint base; `/v1/contents` is appended. */
-export const YOUCOM_FETCH_DEFAULT_BASE_URL = 'https://ydc-index.io'
+export const YOU_DOT_COM_FETCH_DEFAULT_BASE_URL = 'https://ydc-index.io'
 
 /** Resolved provider options (the plugin's `apply` supplies env-var and constant defaults). */
-export interface YouComFetchProviderOptions {
+export interface YouDotComFetchProviderOptions {
   /** You.com API key. Empty/absent makes the provider unavailable — MINIMAL: the free endpoint now exposes `you-extract`, so a keyless fetch path is possible, but it is not wired here. */
   apiKey: string
   /** Endpoint base; `/v1/contents` is appended. */
@@ -38,7 +38,7 @@ export interface YouComFetchProviderOptions {
  * @throws {WebError} `WEB_PROVIDER_ERROR` when the response carries neither
  *   `markdown` nor `html` — You.com found nothing retrievable for the URL.
  */
-export function mapYouComContentsResponse(response: YouComContentsResponse, requestUrl: string): WebFetchResult {
+export function mapYouDotComContentsResponse(response: YouDotComContentsResponse, requestUrl: string): WebFetchResult {
   // An empty string is not usable content either (a real response shape for an unparseable
   // page) — treat it the same as absent rather than returning an empty-but-successful body.
   const markdown = response.markdown != null && response.markdown.length > 0 ? response.markdown : undefined
@@ -58,10 +58,10 @@ export function mapYouComContentsResponse(response: YouComContentsResponse, requ
 }
 
 /** The You.com-backed fetch provider (retrieves via `/v1/contents`, requesting Markdown). */
-export class YouComFetchProvider implements WebFetchProvider {
-  readonly id = YOUCOM_FETCH_PROVIDER_ID
+export class YouDotComFetchProvider implements WebFetchProvider {
+  readonly id = YOU_DOT_COM_FETCH_PROVIDER_ID
 
-  constructor(private readonly options: YouComFetchProviderOptions) {}
+  constructor(private readonly options: YouDotComFetchProviderOptions) {}
 
   available(): boolean {
     return this.options.apiKey.length > 0 && isValidBaseUrl(this.options.baseURL)
@@ -80,7 +80,7 @@ export class YouComFetchProvider implements WebFetchProvider {
           accept: 'application/json',
           'x-client-info': buildClientInfoHeader(this.options.pluginVersion),
         },
-        // Request both formats so the html fallback in mapYouComContentsResponse is reachable:
+        // Request both formats so the html fallback in mapYouDotComContentsResponse is reachable:
         // the endpoint returns only included formats, and a page that fails Markdown
         // conversion may still yield HTML.
         body: JSON.stringify({ urls: [request.url], formats: ['markdown', 'html'] }),
@@ -96,7 +96,7 @@ export class YouComFetchProvider implements WebFetchProvider {
       let message = `You.com API error (HTTP ${status})`
       try {
         const parsed: unknown = await response.json()
-        const detail = extractYouComErrorMessage(parsed)
+        const detail = extractYouDotComErrorMessage(parsed)
         if (detail !== undefined) message = detail
       } catch (error: unknown) {
         if (isAbortError(error)) throw new WebError('You.com contents fetch aborted', 'WEB_ABORTED', { cause: error })
@@ -107,10 +107,10 @@ export class YouComFetchProvider implements WebFetchProvider {
     try {
       // The wire response is an array — one entry per requested URL, in request order — even
       // for our single-URL request; tolerate a bare object defensively in case that ever changes.
-      const payload = (await response.json()) as YouComContentsResponse | YouComContentsResponse[]
+      const payload = (await response.json()) as YouDotComContentsResponse | YouDotComContentsResponse[]
       const entry = Array.isArray(payload) ? payload[0] : payload
       if (entry === undefined) throw new WebError('You.com contents returned an empty response', 'WEB_PROVIDER_ERROR')
-      return mapYouComContentsResponse(entry, request.url)
+      return mapYouDotComContentsResponse(entry, request.url)
     } catch (error: unknown) {
       if (error instanceof WebError) throw error
       if (isAbortError(error)) throw new WebError('You.com contents fetch aborted', 'WEB_ABORTED', { cause: error })

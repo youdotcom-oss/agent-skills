@@ -6,13 +6,13 @@
  * - Skills and MCP setup metadata through the plugin manifest
  *   (`openclaw.plugin.json`), which is where the You.com MCP servers and
  *   `YDC_API_KEY` setup live.
- * - A You.com **web search provider** (`youcom`), so OpenClaw's own
+ * - A You.com **web search provider** (`youdotcom`), so OpenClaw's own
  *   `web_search` tool answers from You.com instead of a second search
  *   surface. This mirrors the DeepSeek Harness package, which also backs the
  *   host's native search tool with a provider rather than removing it.
  *
  * Selecting the provider is a user config choice:
- * `tools.web.search.provider: "youcom"`. Without that, the provider is
+ * `tools.web.search.provider: "youdotcom"`. Without that, the provider is
  * registered but not used, and the bundled MCP tools still work.
  *
  * @module @youdotcom-oss/openclaw
@@ -36,8 +36,8 @@ import {
   type WebSearchProviderPlugin,
 } from 'openclaw/plugin-sdk/provider-web-search-contract'
 
-/** Provider id registered with OpenClaw; matches the dsh package's `youcom`. */
-export const YOUCOM_WEB_SEARCH_PROVIDER_ID = 'youcom'
+/** Provider id registered with OpenClaw; matches the dsh package's `youdotcom`. */
+export const YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID = 'youdotcom'
 
 /** You.com Search REST endpoint (same contract the dsh package's provider POSTs to). */
 const SEARCH_ENDPOINT = 'https://ydc-index.io/v1/search'
@@ -80,7 +80,7 @@ const isHttpUrl = (value: string): boolean => {
 }
 
 /** One result the host renders; `description` is the snippet-based shape used by web-mode providers. */
-export interface YouComSearchResult {
+export interface YouDotComSearchResult {
   title: string
   url: string
   description?: string
@@ -94,7 +94,7 @@ export interface YouComSearchResult {
  * @param args - `{ query, count, freshness }` after validation.
  * @returns JSON body for `POST https://ydc-index.io/v1/search`.
  */
-export const buildYouComSearchRequest = (args: {
+export const buildYouDotComSearchRequest = (args: {
   query: string
   count: number
   freshness?: string
@@ -125,10 +125,10 @@ export const buildYouComSearchRequest = (args: {
  * @param data - Parsed response body (untrusted).
  * @returns Web and news results; `[]` when the response has no usable sections.
  */
-export const mapYouComSearchResults = (data: unknown): YouComSearchResult[] => {
+export const mapYouDotComSearchResults = (data: unknown): YouDotComSearchResult[] => {
   if (!isRecord(data) || !isRecord(data.results)) return []
 
-  const results: YouComSearchResult[] = []
+  const results: YouDotComSearchResult[] = []
   for (const section of ['web', 'news'] as const) {
     const entries = data.results[section]
     if (!Array.isArray(entries)) continue
@@ -166,7 +166,7 @@ export const mapYouComSearchResults = (data: unknown): YouComSearchResult[] => {
  * @param params.searchConfig - The provider's search config (timeout, etc.).
  * @returns Tool definition whose `execute` returns the host's search payload.
  */
-export const createYouComSearchTool = (params: {
+export const createYouDotComSearchTool = (params: {
   apiKey: string | undefined
   searchConfig: Record<string, unknown> | undefined
 }) => {
@@ -226,7 +226,7 @@ export const createYouComSearchTool = (params: {
       }
 
       const startedAt = Date.now()
-      const body = buildYouComSearchRequest({ query, count, ...(freshness ? { freshness } : {}) })
+      const body = buildYouDotComSearchRequest({ query, count, ...(freshness ? { freshness } : {}) })
 
       const data = await withTrustedWebSearchEndpoint(
         {
@@ -249,16 +249,16 @@ export const createYouComSearchTool = (params: {
         },
       )
 
-      const results = mapYouComSearchResults(data)
+      const results = mapYouDotComSearchResults(data)
       return {
         query,
-        provider: YOUCOM_WEB_SEARCH_PROVIDER_ID,
+        provider: YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID,
         count: results.length,
         tookMs: Date.now() - startedAt,
         externalContent: {
           untrusted: true,
           source: 'web_search',
-          provider: YOUCOM_WEB_SEARCH_PROVIDER_ID,
+          provider: YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID,
           wrapped: true,
         },
         results,
@@ -277,7 +277,7 @@ export const createYouComSearchTool = (params: {
  *
  * @returns Provider descriptor for `api.registerWebSearchProvider`.
  */
-export const createYouComWebSearchProvider = (): WebSearchProviderPlugin => {
+export const createYouDotComWebSearchProvider = (): WebSearchProviderPlugin => {
   const contractFields = createWebSearchProviderContractFields({
     credentialPath: CREDENTIAL_PATH,
     searchCredential: { type: 'top-level' },
@@ -285,7 +285,7 @@ export const createYouComWebSearchProvider = (): WebSearchProviderPlugin => {
   })
 
   return {
-    id: YOUCOM_WEB_SEARCH_PROVIDER_ID,
+    id: YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID,
     label: 'You.com',
     hint: 'Requires YDC_API_KEY · ranked web and news results with snippets',
     requiresCredential: true,
@@ -297,7 +297,7 @@ export const createYouComWebSearchProvider = (): WebSearchProviderPlugin => {
     credentialPath: CREDENTIAL_PATH,
     ...contractFields,
     createTool: (ctx) =>
-      createYouComSearchTool({
+      createYouDotComSearchTool({
         apiKey: resolveWebSearchProviderCredential({
           credentialValue: contractFields.getCredentialValue(ctx.searchConfig),
           path: CREDENTIAL_PATH,
@@ -313,6 +313,6 @@ export default definePluginEntry({
   name: 'You.com',
   description: 'You.com skill pack with MCP setup metadata and a You.com-backed web search provider.',
   register: (api) => {
-    api.registerWebSearchProvider(createYouComWebSearchProvider())
+    api.registerWebSearchProvider(createYouDotComWebSearchProvider())
   },
 })

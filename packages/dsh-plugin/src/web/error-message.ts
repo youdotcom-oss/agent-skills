@@ -16,7 +16,7 @@
  * @module @youdotcom-oss/dsh-plugin/web/error-message
  */
 
-export function extractYouComErrorMessage(body: unknown): string | undefined {
+export function extractYouDotComErrorMessage(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined
   const record = body as Record<string, unknown>
 

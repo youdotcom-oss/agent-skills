@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test'
 import * as searchSdk from 'openclaw/plugin-sdk/provider-web-search'
-import type { YouComSearchResult } from '../plugin.ts'
+import type { YouDotComSearchResult } from '../plugin.ts'
 
 /** Requests the plugin's tool made through the guarded endpoint wrapper. */
 const endpointCalls: Array<Record<string, unknown>> = []
@@ -24,11 +24,11 @@ mock.module('openclaw/plugin-sdk/provider-web-search', () => ({
 const pluginModule = await import('../plugin.ts')
 const plugin = pluginModule.default
 const {
-  YOUCOM_WEB_SEARCH_PROVIDER_ID,
-  buildYouComSearchRequest,
-  createYouComSearchTool,
-  createYouComWebSearchProvider,
-  mapYouComSearchResults,
+  YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID,
+  buildYouDotComSearchRequest,
+  createYouDotComSearchTool,
+  createYouDotComWebSearchProvider,
+  mapYouDotComSearchResults,
 } = pluginModule
 
 const manifestPath = new URL('../openclaw.plugin.json', import.meta.url)
@@ -49,15 +49,15 @@ describe('plugin entry', () => {
     plugin.register({ registerWebSearchProvider: (provider: unknown) => registered.push(provider) } as never)
 
     expect(registered).toHaveLength(1)
-    expect((registered[0] as { id: string }).id).toBe(YOUCOM_WEB_SEARCH_PROVIDER_ID)
+    expect((registered[0] as { id: string }).id).toBe(YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID)
   })
 })
 
 describe('web search provider', () => {
   test('declares the You.com identity, env var, and credential path', () => {
-    const provider = createYouComWebSearchProvider()
+    const provider = createYouDotComWebSearchProvider()
 
-    expect(provider.id).toBe('youcom')
+    expect(provider.id).toBe('youdotcom')
     expect(provider.label).toBe('You.com')
     expect(provider.envVars).toEqual(['YDC_API_KEY'])
     expect(provider.requiresCredential).toBe(true)
@@ -65,7 +65,7 @@ describe('web search provider', () => {
   })
 
   test('round-trips the credential through the contract fields', () => {
-    const provider = createYouComWebSearchProvider()
+    const provider = createYouDotComWebSearchProvider()
     const searchConfig: Record<string, unknown> = {}
 
     provider.setCredentialValue(searchConfig, 'ydc-test')
@@ -74,7 +74,7 @@ describe('web search provider', () => {
   })
 
   test('builds a tool whose parameters require only the query', () => {
-    const tool = createYouComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
 
     expect(tool.parameters.required).toEqual(['query'])
     expect(tool.parameters.properties.count.maximum).toBe(10)
@@ -83,7 +83,7 @@ describe('web search provider', () => {
 
   test('returns an actionable payload when no key is configured', async () => {
     resetEndpoint()
-    const tool = createYouComSearchTool({ apiKey: undefined, searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: undefined, searchConfig: undefined })
 
     const payload = await tool.execute({ query: 'bun runtime' })
 
@@ -94,7 +94,7 @@ describe('web search provider', () => {
 
   test('rejects a freshness value You.com does not accept before calling the API', async () => {
     resetEndpoint()
-    const tool = createYouComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
 
     const payload = await tool.execute({ query: 'bun runtime', freshness: 'pd' })
 
@@ -122,7 +122,7 @@ describe('web search provider', () => {
         },
       })
 
-    const tool = createYouComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
     const payload = await tool.execute({ query: 'bun runtime', count: 3, freshness: 'month' })
 
     expect(endpointCalls).toHaveLength(1)
@@ -131,15 +131,15 @@ describe('web search provider', () => {
     expect((call.init.headers as Record<string, string>)['X-API-Key']).toBe('ydc-test')
     expect(JSON.parse(String(call.init.body))).toEqual({ query: 'bun runtime', count: 3, freshness: 'month' })
 
-    expect(payload.provider).toBe(YOUCOM_WEB_SEARCH_PROVIDER_ID)
+    expect(payload.provider).toBe(YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID)
     expect(payload.count).toBe(3)
     expect(payload.externalContent).toEqual({
       untrusted: true,
       source: 'web_search',
-      provider: YOUCOM_WEB_SEARCH_PROVIDER_ID,
+      provider: YOU_DOT_COM_WEB_SEARCH_PROVIDER_ID,
       wrapped: true,
     })
-    const results = payload.results as YouComSearchResult[]
+    const results = payload.results as YouDotComSearchResult[]
     expect(results).toHaveLength(3)
     expect(results[0]?.url).toBe('https://bun.com/docs/runtime')
     expect(results[0]?.title).toContain('Bun runtime')
@@ -154,10 +154,10 @@ describe('web search provider', () => {
     resetEndpoint()
     endpointResponder = () => Response.json({ results: { web: [{ url: 'https://bun.com/docs/cli' }] } })
 
-    const tool = createYouComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
     const payload = await tool.execute({ query: 'bun cli' })
 
-    const [result] = payload.results as YouComSearchResult[]
+    const [result] = payload.results as YouDotComSearchResult[]
     expect(result?.title).toContain('EXTERNAL_UNTRUSTED_CONTENT')
     expect(result?.title).toContain('https://bun.com/docs/cli')
   })
@@ -175,10 +175,10 @@ describe('web search provider', () => {
         },
       })
 
-    const tool = createYouComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: 'ydc-test', searchConfig: undefined })
     const payload = await tool.execute({ query: 'bun' })
 
-    const results = payload.results as YouComSearchResult[]
+    const results = payload.results as YouDotComSearchResult[]
     expect(results).toHaveLength(1)
     expect(results[0]?.url).toBe('https://bun.com/docs')
   })
@@ -187,7 +187,7 @@ describe('web search provider', () => {
     resetEndpoint()
     endpointResponder = () => new Response('invalid api key', { status: 401 })
 
-    const tool = createYouComSearchTool({ apiKey: 'bad-key', searchConfig: undefined })
+    const tool = createYouDotComSearchTool({ apiKey: 'bad-key', searchConfig: undefined })
 
     await expect(tool.execute({ query: 'bun runtime' })).rejects.toThrow('You.com API error (401): invalid api key')
   })
@@ -195,11 +195,11 @@ describe('web search provider', () => {
 
 describe('request and response mapping', () => {
   test('omits freshness when it is not set', () => {
-    expect(buildYouComSearchRequest({ query: 'q', count: 5 })).toEqual({ query: 'q', count: 5 })
+    expect(buildYouDotComSearchRequest({ query: 'q', count: 5 })).toEqual({ query: 'q', count: 5 })
   })
 
   test('reads the documented snippets-mode fields, not a highlights shape', () => {
-    const results = mapYouComSearchResults({
+    const results = mapYouDotComSearchResults({
       results: {
         web: [
           { url: 'https://a.example', snippets: ['first', '', 'second'] },
@@ -213,13 +213,13 @@ describe('request and response mapping', () => {
   })
 
   test('returns no results for an empty or malformed body', () => {
-    expect(mapYouComSearchResults({})).toEqual([])
-    expect(mapYouComSearchResults(null)).toEqual([])
-    expect(mapYouComSearchResults({ results: { web: 'nope' } })).toEqual([])
+    expect(mapYouDotComSearchResults({})).toEqual([])
+    expect(mapYouDotComSearchResults(null)).toEqual([])
+    expect(mapYouDotComSearchResults({ results: { web: 'nope' } })).toEqual([])
   })
 
   test('does not invent URL citations for licensed knowledge entries', () => {
-    const results = mapYouComSearchResults({ results: { knowledge: [{ type: 'fact', title: 'Fact', url: 'x' }] } })
+    const results = mapYouDotComSearchResults({ results: { knowledge: [{ type: 'fact', title: 'Fact', url: 'x' }] } })
 
     expect(results).toEqual([])
   })

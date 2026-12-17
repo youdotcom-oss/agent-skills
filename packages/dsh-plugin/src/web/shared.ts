@@ -20,7 +20,7 @@ export function isValidBaseUrl(baseURL: string): boolean {
  * @returns the absolute request URL.
  */
 export function resolveApiUrl(baseURL: string, path: string): URL {
-  // A leading-slash path would discard a proxy base's prefix (`https://gw.test/youcom` +
+  // A leading-slash path would discard a proxy base's prefix (`https://gw.test/youdotcom` +
   // `/v1/search` resolves to `https://gw.test/v1/search`), so resolve relatively against a
   // slash-terminated base, which leaves the default origin-only base unchanged.
   return new URL(path, baseURL.endsWith('/') ? baseURL : `${baseURL}/`)
