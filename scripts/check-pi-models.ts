@@ -4,6 +4,17 @@ const url = 'https://you.com/product/inference-router/models'
 const prices = ['input', 'cacheRead', 'output'] as const
 type Model = { id: string; cost: Record<(typeof prices)[number], number> }
 
+// A price cell is either a plain amount or, during a promotion, "Was $X, now $Y". Compare
+// against the effective ("now") price the page advertises. Whitespace is stripped so markup
+// changes inside the cell do not alter the value.
+const parsePrice = (cell: string): number | undefined => {
+  const text = cell.replace(/\s+/g, '')
+  const plain = /^\$(\d+(?:\.\d+)?)$/.exec(text)
+  if (plain) return Number(plain[1])
+  const promo = /^Was\$\d+(?:\.\d+)?,now\$(\d+(?:\.\d+)?)$/.exec(text)
+  return promo ? Number(promo[1]) : undefined
+}
+
 // The public table is keyless. GET /v1/models requires a key and reflects that key's access.
 export const catalogDrift = (html: string, models: Model[]) => {
   type Row = { href: string; cells: string[] }
@@ -59,10 +70,8 @@ export const catalogDrift = (html: string, models: Model[]) => {
     const cost = remaining.get(id)
     if (!cost) changes.push(`Add ${id}`)
     for (const [index, field] of prices.entries()) {
-      const value = cells[index + 2]?.trim()
-      if (!value || !/^\$\d+(?:\.\d+)?$/.test(value)) throw new Error(`Invalid ${field} price for ${id}`)
-      const amount = Number(value.slice(1))
-      if (!Number.isFinite(amount)) throw new Error(`Invalid ${field} price for ${id}`)
+      const amount = parsePrice(cells[index + 2] ?? '')
+      if (amount === undefined) throw new Error(`Invalid ${field} price for ${id}`)
       if (cost && amount !== cost[field]) changes.push(`Update ${id} ${field}: ${cost[field]} -> ${amount}`)
     }
     remaining.delete(id)
