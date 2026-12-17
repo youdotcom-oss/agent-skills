@@ -121,10 +121,21 @@ describe('MCP server registration', () => {
     })
   })
 
-  test('keeps an identical server another copy of the package already registered', async () => {
+  test('keeps a server another copy of the package already registered at the same URL', async () => {
     delete process.env.YDC_API_KEY
     const { pi, servers } = createPiMock([
       { name: 'you', config: { url: 'https://api.you.com/mcp', exposure: 'direct' } },
+    ])
+    const plugin = await loadExtension()
+    await plugin(pi)
+
+    expect(servers.map(([name]) => name)).toEqual(['you-finance', 'you-research', 'you-free', 'you-docs'])
+  })
+
+  test('dedupes by URL, not name, so a renamed server for our URL is kept', async () => {
+    delete process.env.YDC_API_KEY
+    const { pi, servers } = createPiMock([
+      { name: 'you-search', config: { url: 'https://api.you.com/mcp', exposure: 'direct' } },
     ])
     const plugin = await loadExtension()
     await plugin(pi)
@@ -227,7 +238,7 @@ describe('inference provider registration', () => {
     const plugin = await loadExtension()
     await plugin(pi)
 
-    expect(providers.map((provider) => provider.id)).toEqual(['youcom'])
+    expect(providers.map((provider) => provider.id)).toEqual(['youdotcom'])
   })
 
   test('a provider that fails to register keeps the MCP servers, skills, and host context', async () => {
@@ -341,13 +352,30 @@ describe('host context', () => {
     expect(handler).toBeDefined()
     if (!handler) throw new Error('before_agent_start handler not registered')
 
-    const alreadyAppended = `BASE PROMPT\n\n## You.com Tools\n...`
-    const result = await handler.handler({
+    // Feed the first append back in, as a second copy of the package would see it.
+    const event = { prompt: 'test', systemPrompt: 'BASE PROMPT', systemPromptOptions: {}, images: [] }
+    const first = (await handler.handler(event as never)) as { systemPrompt: string }
+    const second = await handler.handler({ ...event, systemPrompt: first.systemPrompt } as never)
+
+    expect(first.systemPrompt).toContain('## You.com Tools')
+    expect(second).toBeUndefined()
+  })
+
+  test('still appends when the base prompt only mentions the heading', async () => {
+    const { pi, events } = createPiMock()
+    const plugin = await loadExtension()
+    await plugin(pi)
+
+    const handler = events.find((e) => e.eventName === 'before_agent_start')
+    if (!handler) throw new Error('before_agent_start handler not registered')
+
+    const result = (await handler.handler({
       prompt: 'test',
-      systemPrompt: alreadyAppended,
+      systemPrompt: 'BASE PROMPT about ## You.com Tools',
       systemPromptOptions: {},
       images: [],
-    } as never)
-    expect(result).toBeUndefined()
+    } as never)) as { systemPrompt: string }
+
+    expect(result.systemPrompt).toContain('mcp__<server>__<tool>')
   })
 })

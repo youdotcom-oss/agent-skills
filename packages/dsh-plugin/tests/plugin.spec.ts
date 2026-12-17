@@ -6,26 +6,26 @@ import SkillRegistry from '@deepseek-ai/dsh-skill'
 import * as SkillFilesystemPlugin from '@deepseek-ai/dsh-skill-filesystem'
 import WebRuntime from '@deepseek-ai/dsh-web'
 import { copySkills } from '../scripts/build.ts'
-import * as youcomPlugin from '../src/index.ts'
+import * as youdotcomPlugin from '../src/index.ts'
 import {
   apply,
   applyMcpServers,
   applySkills,
   buildMcpClientConfig,
   Config,
-  mapYouComContentsResponse,
-  mapYouComResult,
-  mapYouComSearchResponse,
+  mapYouDotComContentsResponse,
+  mapYouDotComResult,
+  mapYouDotComSearchResponse,
   name,
   SKILL_PROVIDER_NAME,
-  YOUCOM_FETCH_PROVIDER_ID,
-  YOUCOM_FREE_MCP_URL,
-  YOUCOM_MCP_SERVERS,
-  YOUCOM_PROVIDER_ID,
-  YouComFetchProvider,
-  YouComSearchProvider,
+  YOU_DOT_COM_FETCH_PROVIDER_ID,
+  YOU_DOT_COM_FREE_MCP_URL,
+  YOU_DOT_COM_MCP_SERVERS,
+  YOU_DOT_COM_PROVIDER_ID,
+  YouDotComFetchProvider,
+  YouDotComSearchProvider,
 } from '../src/index.ts'
-import type { YouComSearchResponse } from '../src/web/types.ts'
+import type { YouDotComSearchResponse } from '../src/web/types.ts'
 
 const repoRoot = resolve(import.meta.dir, '../../..')
 
@@ -40,13 +40,13 @@ beforeAll(async () => {
   })
 })
 
-describe('YOUCOM_MCP_SERVERS', () => {
+describe('YOU_DOT_COM_MCP_SERVERS', () => {
   test('lists the four You.com MCP servers with the right auth requirement', () => {
     // The keyed `you` server is not mounted: its you-search/you-extract
-    // duplicate the ctx.web providers (searchProvider/fetchProvider: youcom).
+    // duplicate the ctx.web providers (searchProvider/fetchProvider: youdotcom).
     // The free endpoint, narrowed to you-discover, keeps discovery available
     // keyless without mounting a duplicate keyless you-search.
-    expect(YOUCOM_MCP_SERVERS.map((server) => [server.serverName, server.authenticated])).toEqual([
+    expect(YOU_DOT_COM_MCP_SERVERS.map((server) => [server.serverName, server.authenticated])).toEqual([
       ['you-discover', false],
       ['you-finance', true],
       ['you-research', true],
@@ -60,8 +60,8 @@ describe('YOUCOM_MCP_SERVERS', () => {
 })
 
 const findServer = (serverName: string) => {
-  const server = YOUCOM_MCP_SERVERS.find((candidate) => candidate.serverName === serverName)
-  if (!server) throw new Error(`${serverName} missing from YOUCOM_MCP_SERVERS`)
+  const server = YOU_DOT_COM_MCP_SERVERS.find((candidate) => candidate.serverName === serverName)
+  if (!server) throw new Error(`${serverName} missing from YOU_DOT_COM_MCP_SERVERS`)
   return server
 }
 
@@ -133,10 +133,10 @@ describe('applyMcpServers', () => {
     const { ctx, mounted } = fakeContext()
     applyMcpServers(ctx, 'test-key')
 
-    expect(mounted).toHaveLength(YOUCOM_MCP_SERVERS.length)
+    expect(mounted).toHaveLength(YOU_DOT_COM_MCP_SERVERS.length)
     expect(mounted.every((entry) => entry.plugin === McpClientPlugin)).toBe(true)
     const serverNames = mounted.map((entry) => (entry.config as { serverName: string }).serverName)
-    expect(serverNames).toEqual(YOUCOM_MCP_SERVERS.map((server) => server.serverName))
+    expect(serverNames).toEqual(YOU_DOT_COM_MCP_SERVERS.map((server) => server.serverName))
   })
 
   test('falls back to $YDC_API_KEY when no key argument is given', () => {
@@ -159,8 +159,8 @@ describe('applyMcpServers', () => {
 describe('apply', () => {
   test('mounts the skill provider and every mcp server', () => {
     const { ctx, mounted } = fakeContext()
-    youcomPlugin.apply(ctx)
-    expect(mounted).toHaveLength(1 + YOUCOM_MCP_SERVERS.length)
+    youdotcomPlugin.apply(ctx)
+    expect(mounted).toHaveLength(1 + YOU_DOT_COM_MCP_SERVERS.length)
   })
 
   test('passes a configured apiKey through to the MCP servers, over the environment', () => {
@@ -168,7 +168,7 @@ describe('apply', () => {
     process.env.YDC_API_KEY = 'env-key'
     try {
       const { ctx, mounted } = fakeContext()
-      youcomPlugin.apply(ctx, { apiKey: 'config-key' })
+      youdotcomPlugin.apply(ctx, { apiKey: 'config-key' })
       const financeConfig = mounted.find(
         (entry) => (entry.config as { serverName: string }).serverName === 'you-finance',
       )?.config as { headers: Record<string, string> }
@@ -180,12 +180,12 @@ describe('apply', () => {
   })
 
   test('has no default export (namespace plugin export shape)', () => {
-    expect('default' in youcomPlugin).toBe(false)
+    expect('default' in youdotcomPlugin).toBe(false)
   })
 })
 
 describe('dsh-plugin skill registration (real ctx.skills, no network)', () => {
-  test('registers the bundled You.com skills under the youcom provider', async () => {
+  test('registers the bundled You.com skills under the youdotcom provider', async () => {
     const ctx = new Context()
     await ctx.plugin(SkillRegistry)
     const fiber = await ctx.plugin({ name, apply: applySkills })
@@ -225,9 +225,9 @@ describe('dsh-plugin skill registration (real ctx.skills, no network)', () => {
   })
 })
 const options = {
-  apiKey: 'youcom-key',
-  baseURL: 'https://api.youcom.test',
-  freeSearchURL: YOUCOM_FREE_MCP_URL,
+  apiKey: 'youdotcom-key',
+  baseURL: 'https://api.youdotcom.test',
+  freeSearchURL: YOU_DOT_COM_FREE_MCP_URL,
   pluginVersion: '0.1.0',
   includeNews: true,
 }
@@ -277,7 +277,7 @@ test('retries once on HTTP 429, succeeding on the second attempt', async () => {
   })
   spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
 
-  await new YouComSearchProvider(options).search({ query: 'hello', maxResults: 5 })
+  await new YouDotComSearchProvider(options).search({ query: 'hello', maxResults: 5 })
 
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
@@ -285,7 +285,7 @@ test('retries once on HTTP 429, succeeding on the second attempt', async () => {
 describe('You.com result mapping', () => {
   test('maps a full result entry, preferring a snippet over description', () => {
     expect(
-      mapYouComResult({
+      mapYouDotComResult({
         url: 'https://a.test',
         title: 'A',
         description: 'fallback description',
@@ -296,11 +296,11 @@ describe('You.com result mapping', () => {
   })
 
   test('falls back to description when snippets is empty or all-blank', () => {
-    expect(mapYouComResult({ url: 'https://a.test', snippets: [], description: 'fallback' })).toEqual({
+    expect(mapYouDotComResult({ url: 'https://a.test', snippets: [], description: 'fallback' })).toEqual({
       url: 'https://a.test',
       snippet: 'fallback',
     })
-    expect(mapYouComResult({ url: 'https://a.test', snippets: ['  '], description: 'fallback' })).toEqual({
+    expect(mapYouDotComResult({ url: 'https://a.test', snippets: ['  '], description: 'fallback' })).toEqual({
       url: 'https://a.test',
       snippet: 'fallback',
     })
@@ -310,7 +310,7 @@ describe('You.com result mapping', () => {
     // Regression test: a live call confirmed the raw wire response is snake_case
     // (page_age, favicon_url, ...) — the TypeScript SDK's docs show a camelCase example,
     // but that's the SDK's own post-deserialization renaming, not what the server sends.
-    expect(mapYouComResult({ url: 'https://a.test', page_age: '2026-01-01', snippets: ['hi'] })).toEqual({
+    expect(mapYouDotComResult({ url: 'https://a.test', page_age: '2026-01-01', snippets: ['hi'] })).toEqual({
       url: 'https://a.test',
       snippet: 'hi',
       publishedAt: '2026-01-01',
@@ -318,15 +318,15 @@ describe('You.com result mapping', () => {
   })
 
   test('drops a result with no URL', () => {
-    expect(mapYouComResult({ url: '' })).toBeUndefined()
+    expect(mapYouDotComResult({ url: '' })).toBeUndefined()
   })
 
   test('omits empty optional fields rather than emitting them', () => {
-    expect(mapYouComResult({ url: 'https://a.test', title: '', page_age: '' })).toEqual({ url: 'https://a.test' })
+    expect(mapYouDotComResult({ url: 'https://a.test', title: '', page_age: '' })).toEqual({ url: 'https://a.test' })
   })
 
   test('merges web and news sources when includeNews is true', () => {
-    const result = mapYouComSearchResponse(
+    const result = mapYouDotComSearchResponse(
       {
         results: {
           web: [{ url: 'https://a.test', snippets: ['one'] }],
@@ -346,7 +346,7 @@ describe('You.com result mapping', () => {
   })
 
   test('omits news sources when includeNews is false', () => {
-    const result = mapYouComSearchResponse(
+    const result = mapYouDotComSearchResponse(
       {
         results: {
           web: [{ url: 'https://a.test', snippets: ['one'] }],
@@ -359,20 +359,20 @@ describe('You.com result mapping', () => {
   })
 
   test('tolerates a missing results object', () => {
-    expect(mapYouComSearchResponse({}, true).sources).toEqual([])
+    expect(mapYouDotComSearchResponse({}, true).sources).toEqual([])
   })
 
   test('maps knowledge answer prose into content', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [{ type: 'answer', description: 'NVIDIA reported $81.6B in revenue.' }],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBe('NVIDIA reported $81.6B in revenue.')
+    expect(mapYouDotComSearchResponse(response, true).content).toBe('NVIDIA reported $81.6B in revenue.')
   })
 
   test('joins distinct knowledge answers with a space', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [
           { type: 'answer', description: 'First answer.' },
@@ -380,11 +380,11 @@ describe('You.com result mapping', () => {
         ],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBe('First answer. Second answer.')
+    expect(mapYouDotComSearchResponse(response, true).content).toBe('First answer. Second answer.')
   })
 
   test('deduplicates identical knowledge descriptions (same prose, different attribution)', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [
           { type: 'answer', description: 'The capital of France is Paris.' },
@@ -392,36 +392,36 @@ describe('You.com result mapping', () => {
         ],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBe('The capital of France is Paris.')
+    expect(mapYouDotComSearchResponse(response, true).content).toBe('The capital of France is Paris.')
   })
 
   test('ignores non-answer knowledge entries (forward-compatible with future kinds)', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [{ type: 'table', description: 'ignored' }],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBeUndefined()
+    expect(mapYouDotComSearchResponse(response, true).content).toBeUndefined()
   })
 
   test('omits content when every knowledge description is blank', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: { knowledge: [{ type: 'answer', description: '   ' }] },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBeUndefined()
+    expect(mapYouDotComSearchResponse(response, true).content).toBeUndefined()
   })
 
   test('appends provider credits to the knowledge content', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [{ type: 'answer', description: 'NVIDIA reported $81.6B.', attribution: [{ name: 'Fiscal.ai' }] }],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBe('NVIDIA reported $81.6B. (Data: Fiscal.ai)')
+    expect(mapYouDotComSearchResponse(response, true).content).toBe('NVIDIA reported $81.6B. (Data: Fiscal.ai)')
   })
 
   test('deduplicates credits and keeps credits from a duplicate-prose entry', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [
           { type: 'answer', description: 'The capital of France is Paris.', attribution: [{ name: 'Tako' }] },
@@ -433,13 +433,13 @@ describe('You.com result mapping', () => {
         ],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBe(
+    expect(mapYouDotComSearchResponse(response, true).content).toBe(
       'The capital of France is Paris. (Data: Tako, Wikidata)',
     )
   })
 
   test('does not credit an entry whose description is blank', () => {
-    const response: YouComSearchResponse = {
+    const response: YouDotComSearchResponse = {
       results: {
         knowledge: [
           { type: 'answer', description: '   ', attribution: [{ name: 'Tako' }] },
@@ -447,58 +447,58 @@ describe('You.com result mapping', () => {
         ],
       },
     }
-    expect(mapYouComSearchResponse(response, true).content).toBe('Paris is the capital. (Data: Wikidata)')
+    expect(mapYouDotComSearchResponse(response, true).content).toBe('Paris is the capital. (Data: Wikidata)')
   })
 })
 
-describe('YouComSearchProvider availability', () => {
+describe('YouDotComSearchProvider availability', () => {
   test('is available without a key — falls back to the keyless MCP profile', () => {
-    expect(new YouComSearchProvider({ ...options, apiKey: '' }).available()).toBe(true)
+    expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).available()).toBe(true)
   })
 
   test('is available with a key', () => {
-    expect(new YouComSearchProvider(options).available()).toBe(true)
+    expect(new YouDotComSearchProvider(options).available()).toBe(true)
   })
 
   test('is misconfigured when the base URL is unparseable (key present, so baseURL is the active endpoint)', () => {
-    expect(new YouComSearchProvider({ ...options, baseURL: 'not a url' }).available()).toBe(false)
+    expect(new YouDotComSearchProvider({ ...options, baseURL: 'not a url' }).available()).toBe(false)
   })
 
   test('ignores an unparseable base URL when keyless, since it never dereferences baseURL', () => {
-    expect(new YouComSearchProvider({ ...options, apiKey: '', baseURL: 'not a url' }).available()).toBe(true)
+    expect(new YouDotComSearchProvider({ ...options, apiKey: '', baseURL: 'not a url' }).available()).toBe(true)
   })
 
   test('is misconfigured when keyless and freeSearchURL is unparseable', () => {
-    expect(new YouComSearchProvider({ ...options, apiKey: '', freeSearchURL: 'not a url' }).available()).toBe(false)
+    expect(new YouDotComSearchProvider({ ...options, apiKey: '', freeSearchURL: 'not a url' }).available()).toBe(false)
   })
 
   test('is misconfigured when the base URL is parseable but not http(s)', () => {
-    expect(new YouComSearchProvider({ ...options, baseURL: 'localhost:8080' }).available()).toBe(false)
-    expect(new YouComSearchProvider({ ...options, baseURL: 'file:///etc/passwd' }).available()).toBe(false)
-    expect(new YouComSearchProvider({ ...options, baseURL: 'http://localhost:8080' }).available()).toBe(true)
+    expect(new YouDotComSearchProvider({ ...options, baseURL: 'localhost:8080' }).available()).toBe(false)
+    expect(new YouDotComSearchProvider({ ...options, baseURL: 'file:///etc/passwd' }).available()).toBe(false)
+    expect(new YouDotComSearchProvider({ ...options, baseURL: 'http://localhost:8080' }).available()).toBe(true)
   })
 
   test('is misconfigured when numResults is set but not a positive integer', () => {
-    expect(new YouComSearchProvider({ ...options, numResults: -1 }).available()).toBe(false)
-    expect(new YouComSearchProvider({ ...options, numResults: 1.5 }).available()).toBe(false)
+    expect(new YouDotComSearchProvider({ ...options, numResults: -1 }).available()).toBe(false)
+    expect(new YouDotComSearchProvider({ ...options, numResults: 1.5 }).available()).toBe(false)
   })
 })
 
-describe('YouComSearchProvider request mapping', () => {
+describe('YouDotComSearchProvider request mapping', () => {
   test('sends query, count, and the API key header', async () => {
     const fetchMock = mock(async () =>
       jsonResponse({ results: { web: [{ url: 'https://a.test', snippets: ['hi'] }] } }),
     )
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
 
-    const provider = new YouComSearchProvider(options)
+    const provider = new YouDotComSearchProvider(options)
     await provider.search({ query: 'hello', maxResults: 5 })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://api.youcom.test/v1/search')
+    expect(url.toString()).toBe('https://api.youdotcom.test/v1/search')
     expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
-    expect((init.headers as Record<string, string>)['x-api-key']).toBe('youcom-key')
+    expect((init.headers as Record<string, string>)['x-api-key']).toBe('youdotcom-key')
     expect((init.headers as Record<string, string>)['content-type']).toBe('application/json')
     expect((init.headers as Record<string, string>)['x-client-info']).toContain('client=dsh-plugin/0.1.0')
     expect(JSON.parse(init.body as string)).toEqual({ query: 'hello', count: 5 })
@@ -507,7 +507,7 @@ describe('YouComSearchProvider request mapping', () => {
   test('falls back to the configured numResults when a request omits maxResults', async () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComSearchProvider({ ...options, numResults: 7 }).search({ query: 'q' })
+    await new YouDotComSearchProvider({ ...options, numResults: 7 }).search({ query: 'q' })
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(JSON.parse(init.body as string)).toMatchObject({ count: 7 })
   })
@@ -515,7 +515,7 @@ describe('YouComSearchProvider request mapping', () => {
   test('lets a request maxResults win over the configured numResults', async () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComSearchProvider({ ...options, numResults: 7 }).search({ query: 'q', maxResults: 2 })
+    await new YouDotComSearchProvider({ ...options, numResults: 7 }).search({ query: 'q', maxResults: 2 })
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(JSON.parse(init.body as string)).toMatchObject({ count: 2 })
   })
@@ -523,7 +523,7 @@ describe('YouComSearchProvider request mapping', () => {
   test('omits count when neither maxResults nor a configured default is set', async () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComSearchProvider(options).search({ query: 'q' })
+    await new YouDotComSearchProvider(options).search({ query: 'q' })
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(JSON.parse(init.body as string)).not.toHaveProperty('count')
   })
@@ -531,7 +531,7 @@ describe('YouComSearchProvider request mapping', () => {
   test('sends knowledge=core when configured', async () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComSearchProvider({ ...options, knowledge: 'core' }).search({ query: 'q' })
+    await new YouDotComSearchProvider({ ...options, knowledge: 'core' }).search({ query: 'q' })
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(JSON.parse(init.body as string)).toMatchObject({ knowledge: 'core' })
   })
@@ -539,7 +539,7 @@ describe('YouComSearchProvider request mapping', () => {
   test('omits knowledge when not configured', async () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComSearchProvider(options).search({ query: 'q' })
+    await new YouDotComSearchProvider(options).search({ query: 'q' })
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(JSON.parse(init.body as string)).not.toHaveProperty('knowledge')
   })
@@ -548,7 +548,7 @@ describe('YouComSearchProvider request mapping', () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
     const controller = new AbortController()
-    await new YouComSearchProvider(options).search({ query: 'q' }, controller.signal)
+    await new YouDotComSearchProvider(options).search({ query: 'q' }, controller.signal)
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(init.signal).toBe(controller.signal)
   })
@@ -556,18 +556,18 @@ describe('YouComSearchProvider request mapping', () => {
   test('keeps a path prefix on the configured base URL', async () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComSearchProvider({ ...options, baseURL: 'https://gateway.test/youcom' }).search({ query: 'q' })
+    await new YouDotComSearchProvider({ ...options, baseURL: 'https://gateway.test/youdotcom' }).search({ query: 'q' })
     const [url] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://gateway.test/youcom/v1/search')
+    expect(url.toString()).toBe('https://gateway.test/youdotcom/v1/search')
   })
 })
 
-describe('YouComSearchProvider error handling', () => {
+describe('YouDotComSearchProvider error handling', () => {
   test('maps a 401 {detail} error to WEB_PROVIDER_ERROR with the provider message', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => jsonResponse({ detail: 'bad key' }, { status: 401 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'bad key' }),
     )
   })
@@ -576,7 +576,7 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => jsonResponse({ error: 'invalid_params' }, { status: 422 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'invalid_params' }),
     )
   })
@@ -592,7 +592,7 @@ describe('YouComSearchProvider error handling', () => {
         ),
       ) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'field required; count must be >= 1' }),
     )
   })
@@ -603,7 +603,7 @@ describe('YouComSearchProvider error handling', () => {
         jsonResponse({ errors: [{ status: '422', code: 'bad_request', title: 'Malformed query' }] }, { status: 422 }),
       ) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'Malformed query' }),
     )
   })
@@ -612,7 +612,7 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => jsonResponse({ message: 'Forbidden' }, { status: 403 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'Forbidden' }),
     )
   })
@@ -621,7 +621,7 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => new Response('gateway down', { status: 502 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'You.com API error (HTTP 502)' }),
     )
   })
@@ -630,7 +630,7 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(() => Promise.reject(new TypeError('connection refused'))) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR' }),
     )
   })
@@ -639,7 +639,7 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(() => Promise.reject(new DOMException('aborted', 'AbortError'))) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
@@ -648,7 +648,7 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => new Response('not json', { status: 200 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR' }),
     )
   })
@@ -657,20 +657,20 @@ describe('YouComSearchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => abortingResponse({ status: 500 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
 
   test('maps an abort during the success-body read to WEB_ABORTED', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(mock(async () => abortingResponse()) as unknown as typeof fetch)
-    await expect(new YouComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider(options).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
 })
 
-describe('YouComSearchProvider keyless (MCP) search', () => {
+describe('YouDotComSearchProvider keyless (MCP) search', () => {
   test('calls the free MCP endpoint with tools/call and no x-api-key header', async () => {
     const fetchMock = mock(async () =>
       sseToolCallResponse(1, {
@@ -680,11 +680,11 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     )
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
 
-    await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'hello', maxResults: 5 })
+    await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'hello', maxResults: 5 })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe(YOUCOM_FREE_MCP_URL)
+    expect(url).toBe(YOU_DOT_COM_FREE_MCP_URL)
     const body = JSON.parse(init.body as string)
     expect(body).toMatchObject({
       jsonrpc: '2.0',
@@ -706,7 +706,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     )
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
 
-    await new YouComSearchProvider({ ...options, apiKey: '', knowledge: 'core' }).search({ query: 'hello' })
+    await new YouDotComSearchProvider({ ...options, apiKey: '', knowledge: 'core' }).search({ query: 'hello' })
 
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(init.body as string)).toMatchObject({
@@ -723,7 +723,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     )
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
 
-    await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'hello' })
+    await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'hello' })
 
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     const body = JSON.parse(init.body as string)
@@ -739,7 +739,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
         }),
       ) as unknown as typeof fetch,
     )
-    const result = await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
+    const result = await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
     expect(result.sources).toEqual([{ url: 'https://a.test', snippet: 'hi' }])
   })
 
@@ -756,7 +756,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
         }),
       ) as unknown as typeof fetch,
     )
-    const result = await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
+    const result = await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
     expect(result.sources).toEqual([{ url: 'https://b.test', snippet: 'there' }])
   })
 
@@ -777,7 +777,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
         async () => new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
       ) as unknown as typeof fetch,
     )
-    const result = await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
+    const result = await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
     expect(result.sources).toEqual([{ url: 'https://c.test', snippet: 'x' }])
   })
 
@@ -793,7 +793,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
           new Response(JSON.stringify(success), { status: 200, headers: { 'content-type': 'application/json' } }),
       ) as unknown as typeof fetch,
     )
-    const result = await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
+    const result = await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
     expect(result.sources).toEqual([{ url: 'https://d.test', snippet: 'y' }])
   })
 
@@ -801,7 +801,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => sseErrorResponse(1, -32602, 'Tool you-extract not found')) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
         message: expect.stringContaining('Tool you-extract not found'),
@@ -820,7 +820,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
           }),
       ) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: expect.stringContaining('code -32601') }),
     )
   })
@@ -840,7 +840,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
           }),
       ) as unknown as typeof fetch,
     )
-    const result = await new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
+    const result = await new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })
     expect(result.sources).toEqual([{ url: 'https://e.test', snippet: 'z' }])
   })
 
@@ -858,7 +858,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
         }),
       ) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
         message: 'Input validation error: Invalid arguments for tool you-search: query: Query is required',
@@ -870,13 +870,13 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => new Response('rate limited', { status: 429 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
         message: expect.stringContaining('429'),
       }),
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ message: expect.stringContaining('YDC_API_KEY') }),
     )
   })
@@ -885,13 +885,13 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => new Response('{"error":"geo-blocked"}', { status: 403 })) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
         message: expect.stringContaining('403'),
       }),
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ message: expect.stringContaining('geo-blocked') }),
     )
   })
@@ -900,7 +900,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(() => Promise.reject(new TypeError('connection refused'))) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR' }),
     )
   })
@@ -909,7 +909,7 @@ describe('YouComSearchProvider keyless (MCP) search', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(() => Promise.reject(new DOMException('aborted', 'AbortError'))) as unknown as typeof fetch,
     )
-    await expect(new YouComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
+    await expect(new YouDotComSearchProvider({ ...options, apiKey: '' }).search({ query: 'q' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
@@ -944,8 +944,8 @@ describe('dsh-plugin search registration', () => {
       mock(async () => jsonResponse({ results: {} })) as unknown as typeof fetch,
     )
     const ctx = new Context()
-    await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID })
-    const fiber = await ctx.plugin(youcomPlugin, { apiKey: 'youcom-key' })
+    await ctx.plugin(WebRuntime, { searchProvider: YOU_DOT_COM_PROVIDER_ID })
+    const fiber = await ctx.plugin(youdotcomPlugin, { apiKey: 'youdotcom-key' })
     await expect(ctx.web.search({ query: 'q' })).resolves.toMatchObject({ sources: [], truncated: false })
     await fiber.dispose()
     await expect(ctx.web.search({ query: 'q' })).rejects.toThrow(
@@ -954,7 +954,7 @@ describe('dsh-plugin search registration', () => {
   })
 
   test('has no default export (namespace plugin export shape)', () => {
-    expect('default' in youcomPlugin).toBe(false)
+    expect('default' in youdotcomPlugin).toBe(false)
   })
 
   test('falls back to $YDC_API_KEY when config omits apiKey', async () => {
@@ -964,8 +964,8 @@ describe('dsh-plugin search registration', () => {
       const fetchMock = mock(async () => jsonResponse({ results: {} }))
       spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
       const ctx = new Context()
-      await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID })
-      const fiber = await ctx.plugin(youcomPlugin, {})
+      await ctx.plugin(WebRuntime, { searchProvider: YOU_DOT_COM_PROVIDER_ID })
+      const fiber = await ctx.plugin(youdotcomPlugin, {})
       await ctx.web.search({ query: 'q' })
       const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
       expect((init.headers as Record<string, string>)['x-api-key']).toBe('env-key')
@@ -987,17 +987,17 @@ describe('dsh-plugin search registration', () => {
     )
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
     const ctx = new Context()
-    await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID })
-    const fiber = await ctx.plugin(youcomPlugin, {
-      apiKey: 'youcom-key',
-      baseURL: 'https://gateway.test/youcom',
+    await ctx.plugin(WebRuntime, { searchProvider: YOU_DOT_COM_PROVIDER_ID })
+    const fiber = await ctx.plugin(youdotcomPlugin, {
+      apiKey: 'youdotcom-key',
+      baseURL: 'https://gateway.test/youdotcom',
       numResults: 4,
       includeNews: false,
     })
 
     const result = await ctx.web.search({ query: 'q' })
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://gateway.test/youcom/v1/search')
+    expect(url.toString()).toBe('https://gateway.test/youdotcom/v1/search')
     expect(JSON.parse(init.body as string)).toMatchObject({ count: 4 })
     expect(result.sources).toEqual([{ url: 'https://web.test', snippet: 'w' }])
 
@@ -1008,8 +1008,8 @@ describe('dsh-plugin search registration', () => {
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
     const ctx = new Context()
-    await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID })
-    const fiber = await ctx.plugin(youcomPlugin, { apiKey: 'youcom-key', knowledge: 'core' })
+    await ctx.plugin(WebRuntime, { searchProvider: YOU_DOT_COM_PROVIDER_ID })
+    const fiber = await ctx.plugin(youdotcomPlugin, { apiKey: 'youdotcom-key', knowledge: 'core' })
 
     await ctx.web.search({ query: 'q' })
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
@@ -1031,11 +1031,11 @@ describe('dsh-plugin search registration', () => {
       )
       spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
       const ctx = new Context()
-      await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID })
-      await ctx.plugin(youcomPlugin, {})
+      await ctx.plugin(WebRuntime, { searchProvider: YOU_DOT_COM_PROVIDER_ID })
+      await ctx.plugin(youdotcomPlugin, {})
       await expect(ctx.web.search({ query: 'q' })).resolves.toMatchObject({ sources: [], truncated: false })
       const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-      expect(url).toBe(YOUCOM_FREE_MCP_URL)
+      expect(url).toBe(YOU_DOT_COM_FREE_MCP_URL)
     } finally {
       if (prev !== undefined) process.env.YDC_API_KEY = prev
     }
@@ -1043,14 +1043,14 @@ describe('dsh-plugin search registration', () => {
 })
 
 const fetchOptions = {
-  apiKey: 'youcom-key',
-  baseURL: 'https://api.youcom.test',
+  apiKey: 'youdotcom-key',
+  baseURL: 'https://api.youdotcom.test',
   pluginVersion: '0.1.0',
 }
 
 describe('You.com contents mapping', () => {
   test('maps a markdown response to a text body', () => {
-    expect(mapYouComContentsResponse({ url: 'https://a.test', markdown: '# Title' }, 'https://a.test')).toEqual({
+    expect(mapYouDotComContentsResponse({ url: 'https://a.test', markdown: '# Title' }, 'https://a.test')).toEqual({
       url: 'https://a.test',
       statusCode: 200,
       body: { kind: 'text', content: '# Title' },
@@ -1059,7 +1059,7 @@ describe('You.com contents mapping', () => {
   })
 
   test('falls back to html when markdown is absent', () => {
-    expect(mapYouComContentsResponse({ url: 'https://a.test', html: '<p>hi</p>' }, 'https://a.test')).toEqual({
+    expect(mapYouDotComContentsResponse({ url: 'https://a.test', html: '<p>hi</p>' }, 'https://a.test')).toEqual({
       url: 'https://a.test',
       statusCode: 200,
       body: { kind: 'html', content: '<p>hi</p>' },
@@ -1068,77 +1068,79 @@ describe('You.com contents mapping', () => {
   })
 
   test('falls back to the request URL when the response omits url', () => {
-    expect(mapYouComContentsResponse({ markdown: 'hi' }, 'https://requested.test').url).toBe('https://requested.test')
+    expect(mapYouDotComContentsResponse({ markdown: 'hi' }, 'https://requested.test').url).toBe(
+      'https://requested.test',
+    )
   })
 
   test('throws WEB_PROVIDER_ERROR when neither markdown nor html is present', () => {
-    expect(() => mapYouComContentsResponse({ url: 'https://a.test' }, 'https://a.test')).toThrow(
+    expect(() => mapYouDotComContentsResponse({ url: 'https://a.test' }, 'https://a.test')).toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR' }),
     )
   })
 
   test('treats an empty-string markdown as absent and falls back to html', () => {
     expect(
-      mapYouComContentsResponse({ url: 'https://a.test', markdown: '', html: '<p>hi</p>' }, 'https://a.test').body,
+      mapYouDotComContentsResponse({ url: 'https://a.test', markdown: '', html: '<p>hi</p>' }, 'https://a.test').body,
     ).toEqual({ kind: 'html', content: '<p>hi</p>' })
   })
 
   test('throws WEB_PROVIDER_ERROR when both markdown and html are empty strings', () => {
     expect(() =>
-      mapYouComContentsResponse({ url: 'https://a.test', markdown: '', html: '' }, 'https://a.test'),
+      mapYouDotComContentsResponse({ url: 'https://a.test', markdown: '', html: '' }, 'https://a.test'),
     ).toThrow(expect.objectContaining({ code: 'WEB_PROVIDER_ERROR' }))
   })
 })
 
-describe('YouComFetchProvider availability', () => {
+describe('YouDotComFetchProvider availability', () => {
   test('is unavailable without a key', () => {
-    expect(new YouComFetchProvider({ ...fetchOptions, apiKey: '' }).available()).toBe(false)
+    expect(new YouDotComFetchProvider({ ...fetchOptions, apiKey: '' }).available()).toBe(false)
   })
 
   test('is available with a key', () => {
-    expect(new YouComFetchProvider(fetchOptions).available()).toBe(true)
+    expect(new YouDotComFetchProvider(fetchOptions).available()).toBe(true)
   })
 
   test('is misconfigured when the base URL is unparseable', () => {
-    expect(new YouComFetchProvider({ ...fetchOptions, baseURL: 'not a url' }).available()).toBe(false)
+    expect(new YouDotComFetchProvider({ ...fetchOptions, baseURL: 'not a url' }).available()).toBe(false)
   })
 
   test('is misconfigured when the base URL is parseable but not http(s)', () => {
-    expect(new YouComFetchProvider({ ...fetchOptions, baseURL: 'localhost:8080' }).available()).toBe(false)
-    expect(new YouComFetchProvider({ ...fetchOptions, baseURL: 'http://localhost:8080' }).available()).toBe(true)
+    expect(new YouDotComFetchProvider({ ...fetchOptions, baseURL: 'localhost:8080' }).available()).toBe(false)
+    expect(new YouDotComFetchProvider({ ...fetchOptions, baseURL: 'http://localhost:8080' }).available()).toBe(true)
   })
 })
 
-describe('YouComFetchProvider request mapping', () => {
+describe('YouDotComFetchProvider request mapping', () => {
   test('sends the url, requests markdown, and the API key header', async () => {
     const fetchMock = mock(async () => jsonResponse({ url: 'https://a.test', markdown: 'content' }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
 
-    await new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })
+    await new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://api.youcom.test/v1/contents')
+    expect(url.toString()).toBe('https://api.youdotcom.test/v1/contents')
     expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
-    expect((init.headers as Record<string, string>)['x-api-key']).toBe('youcom-key')
+    expect((init.headers as Record<string, string>)['x-api-key']).toBe('youdotcom-key')
     expect(JSON.parse(init.body as string)).toEqual({ urls: ['https://a.test'], formats: ['markdown', 'html'] })
   })
 
   test('keeps a path prefix on the configured base URL', async () => {
     const fetchMock = mock(async () => jsonResponse({ url: 'https://a.test', markdown: 'content' }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    await new YouComFetchProvider({ ...fetchOptions, baseURL: 'https://gateway.test/youcom' }).fetch({
+    await new YouDotComFetchProvider({ ...fetchOptions, baseURL: 'https://gateway.test/youdotcom' }).fetch({
       url: 'https://a.test',
     })
     const [url] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
-    expect(url.toString()).toBe('https://gateway.test/youcom/v1/contents')
+    expect(url.toString()).toBe('https://gateway.test/youdotcom/v1/contents')
   })
 
   test('takes the first entry when the response is an array', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => jsonResponse([{ url: 'https://a.test', markdown: 'content' }])) as unknown as typeof fetch,
     )
-    const result = await new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })
+    const result = await new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })
     expect(result.body).toEqual({ kind: 'text', content: 'content' })
   })
 
@@ -1146,18 +1148,18 @@ describe('YouComFetchProvider request mapping', () => {
     const fetchMock = mock(async () => jsonResponse({ url: 'https://a.test', markdown: 'content' }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
     const controller = new AbortController()
-    await new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' }, controller.signal)
+    await new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' }, controller.signal)
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit]
     expect(init.signal).toBe(controller.signal)
   })
 })
 
-describe('YouComFetchProvider error handling', () => {
+describe('YouDotComFetchProvider error handling', () => {
   test('maps a 401 {detail} error to WEB_PROVIDER_ERROR with the provider message', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => jsonResponse({ detail: 'bad key' }, { status: 401 })) as unknown as typeof fetch,
     )
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR', message: 'bad key' }),
     )
   })
@@ -1166,7 +1168,7 @@ describe('YouComFetchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(() => Promise.reject(new TypeError('connection refused'))) as unknown as typeof fetch,
     )
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_PROVIDER_ERROR' }),
     )
   })
@@ -1175,7 +1177,7 @@ describe('YouComFetchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(() => Promise.reject(new DOMException('aborted', 'AbortError'))) as unknown as typeof fetch,
     )
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
@@ -1187,7 +1189,7 @@ describe('YouComFetchProvider error handling', () => {
     // The message must survive the surrounding catch: without the `instanceof WebError`
     // re-throw it is rewrapped as an unprocessable-body error, which misdiagnoses a page
     // that was retrieved fine but yielded nothing extractable.
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
         message: 'You.com contents returned no retrievable page content',
@@ -1197,7 +1199,7 @@ describe('YouComFetchProvider error handling', () => {
 
   test('maps an empty array response to WEB_PROVIDER_ERROR', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(mock(async () => jsonResponse([])) as unknown as typeof fetch)
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({
         code: 'WEB_PROVIDER_ERROR',
         message: 'You.com contents returned an empty response',
@@ -1209,14 +1211,14 @@ describe('YouComFetchProvider error handling', () => {
     spyOn(globalThis, 'fetch').mockImplementation(
       mock(async () => abortingResponse({ status: 500 })) as unknown as typeof fetch,
     )
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
 
   test('maps an abort during the success-body read to WEB_ABORTED', async () => {
     spyOn(globalThis, 'fetch').mockImplementation(mock(async () => abortingResponse()) as unknown as typeof fetch)
-    await expect(new YouComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
+    await expect(new YouDotComFetchProvider(fetchOptions).fetch({ url: 'https://a.test' })).rejects.toThrow(
       expect.objectContaining({ code: 'WEB_ABORTED' }),
     )
   })
@@ -1228,8 +1230,8 @@ describe('dsh-plugin fetch registration', () => {
       mock(async () => jsonResponse({ url: 'https://a.test', markdown: 'hi' })) as unknown as typeof fetch,
     )
     const ctx = new Context()
-    await ctx.plugin(WebRuntime, { fetchProvider: YOUCOM_FETCH_PROVIDER_ID })
-    const fiber = await ctx.plugin(youcomPlugin, { apiKey: 'youcom-key' })
+    await ctx.plugin(WebRuntime, { fetchProvider: YOU_DOT_COM_FETCH_PROVIDER_ID })
+    const fiber = await ctx.plugin(youdotcomPlugin, { apiKey: 'youdotcom-key' })
     await expect(ctx.web.fetch({ url: 'https://a.test' })).resolves.toMatchObject({
       body: { kind: 'text', content: 'hi' },
     })
@@ -1262,7 +1264,7 @@ describe('Config schema (schemastery)', () => {
       Config({
         apiKey: 'key',
         baseURL: 'https://api.you.com',
-        freeSearchURL: YOUCOM_FREE_MCP_URL,
+        freeSearchURL: YOU_DOT_COM_FREE_MCP_URL,
         numResults: 5,
         includeNews: true,
         knowledge: 'core',
@@ -1293,10 +1295,10 @@ describe('pluginVersion attribution', () => {
 
     const fetchMock = mock(async () => jsonResponse({ results: {} }))
     spyOn(globalThis, 'fetch').mockImplementation(fetchMock as unknown as typeof fetch)
-    const provider = new YouComSearchProvider({
+    const provider = new YouDotComSearchProvider({
       apiKey: 'key',
-      baseURL: 'https://api.youcom.test',
-      freeSearchURL: YOUCOM_FREE_MCP_URL,
+      baseURL: 'https://api.youdotcom.test',
+      freeSearchURL: YOU_DOT_COM_FREE_MCP_URL,
       pluginVersion: pkg.version,
       includeNews: true,
     })
@@ -1318,8 +1320,11 @@ describe("apply() with ctx.inject(['web']) deferral", () => {
       mock(async () => jsonResponse({ results: {} })) as unknown as typeof fetch,
     )
     const ctx = new Context()
-    await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID, fetchProvider: YOUCOM_FETCH_PROVIDER_ID })
-    const fiber = await ctx.plugin(apply, { apiKey: 'youcom-key' })
+    await ctx.plugin(WebRuntime, {
+      searchProvider: YOU_DOT_COM_PROVIDER_ID,
+      fetchProvider: YOU_DOT_COM_FETCH_PROVIDER_ID,
+    })
+    const fiber = await ctx.plugin(apply, { apiKey: 'youdotcom-key' })
 
     // WebRuntime loads the providers from `ctx.inject` synchronously after apply returns,
     // so the search should now succeed against the registered provider.
@@ -1333,8 +1338,11 @@ describe("apply() with ctx.inject(['web']) deferral", () => {
       mock(async () => jsonResponse({ url: 'https://a.test', markdown: 'hi' })) as unknown as typeof fetch,
     )
     const ctx = new Context()
-    await ctx.plugin(WebRuntime, { searchProvider: YOUCOM_PROVIDER_ID, fetchProvider: YOUCOM_FETCH_PROVIDER_ID })
-    const fiber = await ctx.plugin(apply, { apiKey: 'youcom-key' })
+    await ctx.plugin(WebRuntime, {
+      searchProvider: YOU_DOT_COM_PROVIDER_ID,
+      fetchProvider: YOU_DOT_COM_FETCH_PROVIDER_ID,
+    })
+    const fiber = await ctx.plugin(apply, { apiKey: 'youdotcom-key' })
 
     await expect(ctx.web.fetch({ url: 'https://a.test' })).resolves.toMatchObject({
       body: { kind: 'text', content: 'hi' },
@@ -1387,14 +1395,14 @@ describe('apply() config validation', () => {
 
 // Re-exports spot-check: ensure the plugin module shape consumers depend on.
 describe('public exports', () => {
-  test('exports YOUCOM_PROVIDER_ID and YOUCOM_FETCH_PROVIDER_ID', () => {
-    expect(YOUCOM_PROVIDER_ID).toBe('youcom')
-    expect(YOUCOM_FETCH_PROVIDER_ID).toBe('youcom')
+  test('exports YOU_DOT_COM_PROVIDER_ID and YOU_DOT_COM_FETCH_PROVIDER_ID', () => {
+    expect(YOU_DOT_COM_PROVIDER_ID).toBe('youdotcom')
+    expect(YOU_DOT_COM_FETCH_PROVIDER_ID).toBe('youdotcom')
   })
 
   test('exports the search and fetch provider classes', () => {
-    expect(typeof YouComSearchProvider).toBe('function')
-    expect(typeof YouComFetchProvider).toBe('function')
+    expect(typeof YouDotComSearchProvider).toBe('function')
+    expect(typeof YouDotComFetchProvider).toBe('function')
   })
 
   test('has no default export (namespace plugin export shape)', () => {

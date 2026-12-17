@@ -17,7 +17,7 @@ pi install npm:@youdotcom-oss/pi
 
 ## What it includes
 
-- The `youcom` model provider: You.com inference through the OpenAI-compatible
+- The `youdotcom` model provider: You.com inference through the OpenAI-compatible
   Chat Completions API at `https://api.you.com/v1`.
 - Skills from `./skills`: `you-web`, `you-research`, `you-finance`,
   `you-discover`
@@ -39,12 +39,12 @@ You.com models need Inference Router access on your account: purchased API
 credits, or inference enabled by your account manager. See the
 [models and pricing](https://you.com/product/inference-router/models). With
 `YDC_API_KEY` set, your key saved with `/login` (Sign in with an API key, then
-You.com), or an `apiKey` for `youcom` in Pi's `models.json`, pick a model with
+You.com), or an `apiKey` for `youdotcom` in Pi's `models.json`, pick a model with
 `/model` or on the command line:
 
 ```sh
-pi --model youcom/kimi-k3.1-pro
-pi --list-models youcom
+pi --model youdotcom/kimi-k3.1-pro
+pi --list-models youdotcom
 ```
 
 `--api-key` alone lists no You.com models; models are listed for the key from
@@ -70,7 +70,7 @@ To route through a proxy, set the base URL in Pi's `models.json`:
 ```json
 {
   "providers": {
-    "youcom": { "baseUrl": "https://proxy.example/v1" }
+    "youdotcom": { "baseUrl": "https://proxy.example/v1" }
   }
 }
 ```

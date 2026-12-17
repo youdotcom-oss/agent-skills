@@ -23,8 +23,12 @@ import type { StreamableHttpConfig } from '@deepseek-ai/dsh-mcp-client'
 import * as McpClientPlugin from '@deepseek-ai/dsh-mcp-client'
 import * as SkillFilesystemPlugin from '@deepseek-ai/dsh-skill-filesystem'
 import z from '@deepseek-ai/schemastery'
-import { YOUCOM_FETCH_DEFAULT_BASE_URL, YouComFetchProvider } from './web/fetch-provider.ts'
-import { YOUCOM_DEFAULT_BASE_URL, YOUCOM_FREE_MCP_URL, YouComSearchProvider } from './web/search-provider.ts'
+import { YOU_DOT_COM_FETCH_DEFAULT_BASE_URL, YouDotComFetchProvider } from './web/fetch-provider.ts'
+import {
+  YOU_DOT_COM_DEFAULT_BASE_URL,
+  YOU_DOT_COM_FREE_MCP_URL,
+  YouDotComSearchProvider,
+} from './web/search-provider.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'dsh-plugin'
@@ -49,10 +53,10 @@ const pluginVersion: string = createRequire(import.meta.url)('../package.json').
 const skillsDir = fileURLToPath(new URL('../skills', import.meta.url))
 
 /** Unique provider name this package registers under in `ctx.skills`. */
-export const SKILL_PROVIDER_NAME = 'youcom'
+export const SKILL_PROVIDER_NAME = 'youdotcom'
 
 /** One You.com MCP server this package bridges into dsh's tool registry. */
-export interface YouComMcpServer {
+export interface YouDotComMcpServer {
   readonly serverName: string
   readonly url: string
   /** Whether this server expects `Authorization: Bearer $YDC_API_KEY`. */
@@ -65,16 +69,16 @@ export interface YouComMcpServer {
  *
  * The keyed `you` server is deliberately not mounted: its `you-search` and
  * `you-extract` duplicate the `ctx.web` providers (searchProvider/fetchProvider
- * `youcom`), and mounting both invites tool-selection drift. Discovery stays
+ * `youdotcom`), and mounting both invites tool-selection drift. Discovery stays
  * available keyless through the free endpoint, narrowed to `you-discover`.
  *
  * The free endpoint URL is shared with `web/search-provider.ts` as the keyless
  * fallback the search provider POSTs to directly when no `apiKey` is
- * configured, so it lives in one place (`YOUCOM_FREE_MCP_URL`) and is imported
+ * configured, so it lives in one place (`YOU_DOT_COM_FREE_MCP_URL`) and is imported
  * here.
  */
-export const YOUCOM_MCP_SERVERS: readonly YouComMcpServer[] = [
-  { serverName: 'you-discover', url: `${YOUCOM_FREE_MCP_URL}?tools=you-discover`, authenticated: false },
+export const YOU_DOT_COM_MCP_SERVERS: readonly YouDotComMcpServer[] = [
+  { serverName: 'you-discover', url: `${YOU_DOT_COM_FREE_MCP_URL}?tools=you-discover`, authenticated: false },
   { serverName: 'you-finance', url: 'https://api.you.com/mcp/finance', authenticated: true },
   { serverName: 'you-research', url: 'https://api.you.com/mcp/research', authenticated: true },
   { serverName: 'you-docs', url: 'https://you.com/docs/_mcp/server', authenticated: false },
@@ -90,7 +94,7 @@ export const YOUCOM_MCP_SERVERS: readonly YouComMcpServer[] = [
  *   at startup, and `failOnStartupError: false` degrades that to zero tools
  *   from that server rather than blocking the rest of the servers.
  */
-export function buildMcpClientConfig(server: YouComMcpServer, apiKey: string | undefined): StreamableHttpConfig {
+export function buildMcpClientConfig(server: YouDotComMcpServer, apiKey: string | undefined): StreamableHttpConfig {
   return {
     transport: 'streamable-http',
     serverName: server.serverName,
@@ -115,7 +119,7 @@ export function applySkills(ctx: Context): void {
  * @param apiKey - defaults to `$YDC_API_KEY`; overridable for tests.
  */
 export function applyMcpServers(ctx: Context, apiKey: string | undefined = process.env.YDC_API_KEY): void {
-  for (const server of YOUCOM_MCP_SERVERS) {
+  for (const server of YOU_DOT_COM_MCP_SERVERS) {
     ctx.plugin(McpClientPlugin, buildMcpClientConfig(server, apiKey))
   }
 }
@@ -167,14 +171,14 @@ function resolveApiKey(ctx: Context): string {
  */
 export function applyWebProviders(ctx: Context, config: PluginConfig): void {
   const apiKey = config.apiKey ?? resolveApiKey(ctx)
-  const baseURL = config.baseURL ?? YOUCOM_DEFAULT_BASE_URL
-  const fetchBaseURL = config.baseURL ?? YOUCOM_FETCH_DEFAULT_BASE_URL
+  const baseURL = config.baseURL ?? YOU_DOT_COM_DEFAULT_BASE_URL
+  const fetchBaseURL = config.baseURL ?? YOU_DOT_COM_FETCH_DEFAULT_BASE_URL
 
   ctx.web.registerSearchProvider(
-    new YouComSearchProvider({
+    new YouDotComSearchProvider({
       apiKey,
       baseURL,
-      freeSearchURL: config.freeSearchURL ?? YOUCOM_FREE_MCP_URL,
+      freeSearchURL: config.freeSearchURL ?? YOU_DOT_COM_FREE_MCP_URL,
       pluginVersion,
       includeNews: config.includeNews ?? true,
       ...(config.knowledge === undefined ? {} : { knowledge: config.knowledge }),
@@ -183,7 +187,7 @@ export function applyWebProviders(ctx: Context, config: PluginConfig): void {
   )
 
   ctx.web.registerFetchProvider(
-    new YouComFetchProvider({
+    new YouDotComFetchProvider({
       apiKey,
       baseURL: fetchBaseURL,
       pluginVersion,
@@ -210,15 +214,19 @@ export function apply(ctx: Context, config?: PluginConfig): void {
 }
 
 export { buildClientInfoHeader } from './web/attribution.ts'
-export type { YouComFetchProviderOptions } from './web/fetch-provider.ts'
-export { mapYouComContentsResponse, YOUCOM_FETCH_PROVIDER_ID, YouComFetchProvider } from './web/fetch-provider.ts'
-export type { YouComSearchProviderOptions } from './web/search-provider.ts'
+export type { YouDotComFetchProviderOptions } from './web/fetch-provider.ts'
+export {
+  mapYouDotComContentsResponse,
+  YOU_DOT_COM_FETCH_PROVIDER_ID,
+  YouDotComFetchProvider,
+} from './web/fetch-provider.ts'
+export type { YouDotComSearchProviderOptions } from './web/search-provider.ts'
 // Re-export the web provider classes + identifiers so callers that depend on
 // this package's plugin module can build providers directly (e.g. tests).
 export {
-  mapYouComResult,
-  mapYouComSearchResponse,
-  YOUCOM_FREE_MCP_URL,
-  YOUCOM_PROVIDER_ID,
-  YouComSearchProvider,
+  mapYouDotComResult,
+  mapYouDotComSearchResponse,
+  YOU_DOT_COM_FREE_MCP_URL,
+  YOU_DOT_COM_PROVIDER_ID,
+  YouDotComSearchProvider,
 } from './web/search-provider.ts'

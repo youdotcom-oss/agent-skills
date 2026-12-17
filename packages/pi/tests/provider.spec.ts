@@ -9,7 +9,7 @@ import {
   type RefreshModelsContext,
 } from '@earendil-works/pi-ai/compat'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
-import { fetchYoucomModels, loadYoucomProvider, SNAPSHOT_MODELS, youcomProvider } from '../provider.ts'
+import { fetchYouDotComModels, loadYouDotComProvider, SNAPSHOT_MODELS, youdotcomProvider } from '../provider.ts'
 
 const BASE_URL = 'https://api.you.com/v1'
 const signal = () => new AbortController().signal
@@ -64,7 +64,7 @@ const noCredit = () => {
 const savedEntryFor = async (key: string, ids: string[], checkedAt: number) => {
   const fetch = stubFetch(ids.length > 0 ? modelsResponse(ids) : noCredit())
   const { context, publications } = refreshContext({ allowNetwork: true, key })
-  await youcomProvider().refreshModels?.(context)
+  await youdotcomProvider().refreshModels?.(context)
   fetch.mockRestore()
   const saved = publications.at(-1)?.persist
   if (!saved) throw new Error(`no result saved for ${key}`)
@@ -153,7 +153,7 @@ describe('SNAPSHOT_MODELS', () => {
 // One /v1/models entry applied to its snapshot model, through the public fetch.
 const listOne = async (entry: Record<string, unknown>) => {
   stubFetch(Response.json({ data: [entry] }))
-  const [model] = await fetchYoucomModels('ydc-test', BASE_URL, signal())
+  const [model] = await fetchYouDotComModels('ydc-test', BASE_URL, signal())
   if (!model) throw new Error(`${String(entry.id)} was not listed`)
   return model
 }
@@ -221,11 +221,11 @@ describe('API model fields', () => {
   })
 })
 
-describe('fetchYoucomModels', () => {
+describe('fetchYouDotComModels', () => {
   test("lists the key's models from the configured base URL", async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3', 'glm-5.3']))
 
-    const models = await fetchYoucomModels('ydc-test', 'https://proxy.example/v1/', signal())
+    const models = await fetchYouDotComModels('ydc-test', 'https://proxy.example/v1/', signal())
 
     expect(fetch.mock.calls[0]?.[0]).toBe('https://proxy.example/v1/models')
     expect(models.map((model) => model.id)).toEqual(['kimi-k3', 'glm-5.3'])
@@ -237,7 +237,7 @@ describe('fetchYoucomModels', () => {
     const publicIds = ['muse-ember-1.1', 'glm-5.4', 'ergo-1.0', 'deepseek-v4.1-flash-1017']
     stubFetch(modelsResponse(['internal-only', ...publicIds, 'unreleased']))
 
-    const models = await fetchYoucomModels('ydc-test', BASE_URL, signal())
+    const models = await fetchYouDotComModels('ydc-test', BASE_URL, signal())
 
     expect(models.map((model) => model.id)).toEqual(publicIds)
   })
@@ -245,7 +245,7 @@ describe('fetchYoucomModels', () => {
   test('a key whose models are all unknown lists none', async () => {
     stubFetch(modelsResponse(['claude-opus-5-5']))
 
-    expect(await fetchYoucomModels('ydc-test', BASE_URL, signal())).toEqual([])
+    expect(await fetchYouDotComModels('ydc-test', BASE_URL, signal())).toEqual([])
   })
 
   test('keeps the default base URL on listed models, so removing a proxy override takes effect', async () => {
@@ -253,7 +253,7 @@ describe('fetchYoucomModels', () => {
     // carried the proxy URL kept sending print-mode requests there after the override was removed.
     stubFetch(modelsResponse(['kimi-k3', 'glm-5.3']))
 
-    const models = await fetchYoucomModels('ydc-test', 'https://proxy.example/v1', signal())
+    const models = await fetchYouDotComModels('ydc-test', 'https://proxy.example/v1', signal())
 
     expect(new Set(models.map((model) => model.baseUrl))).toEqual(new Set([BASE_URL]))
   })
@@ -262,7 +262,7 @@ describe('fetchYoucomModels', () => {
     // A 404 (a proxy without /models) never confirms the key's access, so it lists nothing new.
     stubFetch(new Response('', { status }))
 
-    expect(fetchYoucomModels('ydc-test', BASE_URL, signal())).rejects.toThrow(String(status))
+    expect(fetchYouDotComModels('ydc-test', BASE_URL, signal())).rejects.toThrow(String(status))
   })
 })
 
@@ -270,7 +270,7 @@ describe('keys without inference access', () => {
   test.each(NO_ACCESS)('%s (%i) lists no models', async (_label, status, message, type, code) => {
     stubFetch(gatewayDenial(status, message, type, code))
 
-    expect(await fetchYoucomModels('ydc-test', BASE_URL, signal())).toEqual([])
+    expect(await fetchYouDotComModels('ydc-test', BASE_URL, signal())).toEqual([])
   })
 
   test.each(NO_ACCESS)(
@@ -278,7 +278,7 @@ describe('keys without inference access', () => {
     async (_label, status, message, type, code) => {
       stubFetch(gatewayDenial(status, message, type, code))
       process.env.YDC_API_KEY = 'ydc-search-only'
-      const provider = await loadYoucomProvider()
+      const provider = await loadYouDotComProvider()
       expect(provider.getModels()).toEqual([])
 
       // The first cache-only refresh saves the empty result, so the next start skips the check.
@@ -293,7 +293,7 @@ describe('keys without inference access', () => {
     '%s (%i) on a network refresh replaces a saved list with an empty one',
     async (_label, status, message, type, code) => {
       stubFetch(gatewayDenial(status, message, type, code))
-      const provider = youcomProvider()
+      const provider = youdotcomProvider()
       const { context, publications } = refreshContext({
         allowNetwork: true,
         key: 'ydc-test',
@@ -308,7 +308,7 @@ describe('keys without inference access', () => {
   )
 
   test('a search-only key that later buys credit gets models on the next network refresh', async () => {
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const fetch = stubFetch(noCredit())
     await provider.refreshModels?.(refreshContext({ allowNetwork: true, key: 'ydc-test' }).context)
     expect(provider.getModels()).toEqual([])
@@ -322,12 +322,12 @@ describe('keys without inference access', () => {
 
 describe('model list lifecycle', () => {
   test('lists no models before access is confirmed', () => {
-    expect(youcomProvider().getModels()).toEqual([])
+    expect(youdotcomProvider().getModels()).toEqual([])
   })
 
   test('network refresh with access lists and saves the models', async () => {
     stubFetch(modelsResponse(['kimi-k3']))
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const { context, publications } = refreshContext({ allowNetwork: true, key: 'ydc-test' })
 
     await provider.refreshModels?.(context)
@@ -338,7 +338,7 @@ describe('model list lifecycle', () => {
 
   test('network refresh without access hides saved models and saves the empty result', async () => {
     stubFetch(noCredit())
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const { context, publications } = refreshContext({
       allowNetwork: true,
       key: 'ydc-test',
@@ -353,7 +353,7 @@ describe('model list lifecycle', () => {
 
   test('a network refresh saves which key it checked, as a fingerprint and never the key itself', async () => {
     stubFetch(noCredit())
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const { context, publications } = refreshContext({ allowNetwork: true, key: 'ydc-secret-key-value' })
 
     await provider.refreshModels?.(context)
@@ -367,7 +367,7 @@ describe('model list lifecycle', () => {
 
   test('a network error saves nothing, so the next start checks again', async () => {
     spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const { context, publications } = refreshContext({ allowNetwork: true, key: 'ydc-test' })
 
     expect(provider.refreshModels?.(context)).rejects.toThrow('offline')
@@ -380,7 +380,7 @@ describe('model list lifecycle', () => {
     if (!model) throw new Error('missing saved model')
     const fetch = stubFetch(modelsResponse([]))
     process.env.YDC_API_KEY = 'ydc-test'
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const { context } = refreshContext({ allowNetwork: false })
     context.stored = {
       ...saved,
@@ -404,7 +404,7 @@ describe('model list lifecycle', () => {
   })
 
   test('a saved no-access result restores as no models', async () => {
-    const provider = youcomProvider()
+    const provider = youdotcomProvider()
     const { context } = refreshContext({ allowNetwork: false, stored: [] })
 
     await provider.refreshModels?.(context)
@@ -415,7 +415,7 @@ describe('model list lifecycle', () => {
   test('the result seeded at load is saved by a later refresh when Pi supersedes the first', async () => {
     // Registering a provider starts a cache-only refresh, and Pi starts another right after; the
     // newer one supersedes the older, whose publish then returns false.
-    const provider = youcomProvider({ initialModels: [] })
+    const provider = youdotcomProvider({ initialModels: [] })
     const superseded = refreshContext({ allowNetwork: false })
     superseded.context.publish = async () => false
     await provider.refreshModels?.(superseded.context)
@@ -429,7 +429,7 @@ describe('model list lifecycle', () => {
   test('the result seeded at load is saved once, then later refreshes restore what is saved', async () => {
     // Pi runs a cache-only phase before every network phase, so the load-time result must be
     // saved by the first one only; republishing it later would overwrite a newer network result.
-    const provider = youcomProvider({ initialModels: [] })
+    const provider = youdotcomProvider({ initialModels: [] })
     const first = refreshContext({ allowNetwork: false, stored: SNAPSHOT_MODELS.slice(0, 1) })
     await provider.refreshModels?.(first.context)
     expect(first.publications.at(-1)?.persist).toMatchObject({ models: [] })
@@ -444,7 +444,7 @@ describe('model list lifecycle', () => {
   })
 
   test('saves the list seeded at load on the first cache-only refresh', async () => {
-    const provider = youcomProvider({ initialModels: SNAPSHOT_MODELS.slice(0, 1) })
+    const provider = youdotcomProvider({ initialModels: SNAPSHOT_MODELS.slice(0, 1) })
     const { context, publications } = refreshContext({ allowNetwork: false })
 
     await provider.refreshModels?.(context)
@@ -457,7 +457,7 @@ describe('model list lifecycle', () => {
 // A models-store.json to write before a test, built when the test runs.
 type SavedStore = () => Promise<Record<string, unknown>> | undefined
 
-describe('loadYoucomProvider (first run)', () => {
+describe('loadYouDotComProvider (first run)', () => {
   const writeAgentFile = (name: string, value: unknown) =>
     writeFileSync(join(getAgentDir(), name), JSON.stringify(value))
 
@@ -465,7 +465,7 @@ describe('loadYoucomProvider (first run)', () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
 
-    const provider = await loadYoucomProvider()
+    const provider = await loadYouDotComProvider()
 
     expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3'])
     expect(fetch.mock.calls[0]?.[0]).toBe('https://api.you.com/v1/models')
@@ -474,9 +474,9 @@ describe('loadYoucomProvider (first run)', () => {
 
   test('uses a key saved with /login when YDC_API_KEY is not set', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
-    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: 'ydc-logged-in' } })
+    writeAgentFile('auth.json', { youdotcom: { type: 'api_key', key: 'ydc-logged-in' } })
 
-    const provider = await loadYoucomProvider()
+    const provider = await loadYouDotComProvider()
 
     expect(provider.getModels().map((model) => model.id)).toEqual(['kimi-k3'])
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-logged-in')
@@ -485,10 +485,10 @@ describe('loadYoucomProvider (first run)', () => {
   test('resolves an environment reference in a key saved with /login, as Pi does', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     writeAgentFile('auth.json', {
-      youcom: { type: 'api_key', key: '$MY_YOUCOM_KEY', env: { MY_YOUCOM_KEY: 'ydc-from-auth-env' } },
+      youdotcom: { type: 'api_key', key: '$MY_YOU_DOT_COM_KEY', env: { MY_YOU_DOT_COM_KEY: 'ydc-from-auth-env' } },
     })
 
-    await loadYoucomProvider()
+    await loadYouDotComProvider()
 
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-from-auth-env')
   })
@@ -496,32 +496,32 @@ describe('loadYoucomProvider (first run)', () => {
   test('never runs or sends a !command key saved in auth.json at load', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
-    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: '!touch /tmp/should-not-run' } })
+    writeAgentFile('auth.json', { youdotcom: { type: 'api_key', key: '!touch /tmp/should-not-run' } })
 
-    expect((await loadYoucomProvider()).getModels()).toEqual([])
+    expect((await loadYouDotComProvider()).getModels()).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
   })
 
   test('prefers a key saved with /login over YDC_API_KEY, as Pi does', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
-    writeAgentFile('auth.json', { youcom: { type: 'api_key', key: 'ydc-logged-in' } })
+    writeAgentFile('auth.json', { youdotcom: { type: 'api_key', key: 'ydc-logged-in' } })
 
-    await loadYoucomProvider()
+    await loadYouDotComProvider()
 
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-logged-in')
   })
 
   test.each([
     ['a literal key', 'ydc-in-models-json', {}],
-    ['an environment variable reference', '$MY_YOUCOM_KEY', { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
-    ['a braced reference', `pre-\${MY_YOUCOM_KEY}`, { MY_YOUCOM_KEY: 'ydc-in-models-json' }],
+    ['an environment variable reference', '$MY_YOU_DOT_COM_KEY', { MY_YOU_DOT_COM_KEY: 'ydc-in-models-json' }],
+    ['a braced reference', `pre-\${MY_YOU_DOT_COM_KEY}`, { MY_YOU_DOT_COM_KEY: 'ydc-in-models-json' }],
   ])("uses an apiKey from Pi's models.json: %s", async (_label, apiKey, env) => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     Object.assign(process.env, env)
-    writeAgentFile('models.json', { providers: { youcom: { apiKey } } })
+    writeAgentFile('models.json', { providers: { youdotcom: { apiKey } } })
     try {
-      expect((await loadYoucomProvider()).getModels().map((model) => model.id)).toEqual(['kimi-k3'])
+      expect((await loadYouDotComProvider()).getModels().map((model) => model.id)).toEqual(['kimi-k3'])
     } finally {
       for (const name of Object.keys(env)) delete process.env[name]
     }
@@ -531,9 +531,9 @@ describe('loadYoucomProvider (first run)', () => {
 
   test("a key saved with /login mid-session does not restore the load-time key's list", async () => {
     const loadTime = await savedEntryFor('ydc-env', ['kimi-k3'], Date.now())
-    writeAgentFile('models-store.json', { youcom: loadTime })
+    writeAgentFile('models-store.json', { youdotcom: loadTime })
     process.env.YDC_API_KEY = 'ydc-env'
-    const provider = await loadYoucomProvider()
+    const provider = await loadYouDotComProvider()
 
     // /login with a new key runs a cache-only refresh with that key before its network check.
     const { context } = refreshContext({ allowNetwork: false, key: 'ydc-new-login' })
@@ -546,25 +546,25 @@ describe('loadYoucomProvider (first run)', () => {
   test('orders keys as Pi does: /login, then models.json apiKey, then YDC_API_KEY', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
-    writeAgentFile('models.json', { providers: { youcom: { apiKey: 'ydc-models-json' } } })
-    await loadYoucomProvider()
+    writeAgentFile('models.json', { providers: { youdotcom: { apiKey: 'ydc-models-json' } } })
+    await loadYouDotComProvider()
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer ydc-models-json')
   })
 
   test('never runs a !command apiKey at load; Pi runs it on its own refresh', async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
-    writeAgentFile('models.json', { providers: { youcom: { apiKey: '!touch /tmp/should-not-run' } } })
+    writeAgentFile('models.json', { providers: { youdotcom: { apiKey: '!touch /tmp/should-not-run' } } })
 
-    expect((await loadYoucomProvider()).getModels()).toEqual([])
+    expect((await loadYouDotComProvider()).getModels()).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
   })
 
   test("uses a base URL override from Pi's models.json", async () => {
     const fetch = stubFetch(modelsResponse(['kimi-k3']))
     process.env.YDC_API_KEY = 'ydc-env'
-    writeAgentFile('models.json', { providers: { youcom: { baseUrl: 'https://proxy.example/v1' } } })
+    writeAgentFile('models.json', { providers: { youdotcom: { baseUrl: 'https://proxy.example/v1' } } })
 
-    await loadYoucomProvider()
+    await loadYouDotComProvider()
 
     expect(fetch.mock.calls[0]?.[0]).toBe('https://proxy.example/v1/models')
   })
@@ -574,10 +574,10 @@ describe('loadYoucomProvider (first run)', () => {
     process.env.YDC_API_KEY = 'ydc-env'
     writeFileSync(
       join(getAgentDir(), 'models.json'),
-      '\uFEFF{\n  // route through the corporate proxy\n  "providers": {\n    "youcom": { "baseUrl": "https://proxy.example/v1", },\n  },\n}\n',
+      '\uFEFF{\n  // route through the corporate proxy\n  "providers": {\n    "youdotcom": { "baseUrl": "https://proxy.example/v1", },\n  },\n}\n',
     )
 
-    await loadYoucomProvider()
+    await loadYouDotComProvider()
 
     expect(fetch.mock.calls[0]?.[0]).toBe('https://proxy.example/v1/models')
   })
@@ -586,14 +586,14 @@ describe('loadYoucomProvider (first run)', () => {
     stubFetch(noCredit())
     process.env.YDC_API_KEY = 'ydc-env'
 
-    expect((await loadYoucomProvider()).getModels()).toEqual([])
+    expect((await loadYouDotComProvider()).getModels()).toEqual([])
   })
 
   test('never fails startup on a network error', async () => {
     spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     process.env.YDC_API_KEY = 'ydc-env'
 
-    expect((await loadYoucomProvider()).getModels()).toEqual([])
+    expect((await loadYouDotComProvider()).getModels()).toEqual([])
   })
 
   test.each<[string, Record<string, string>, SavedStore]>([
@@ -602,12 +602,12 @@ describe('loadYoucomProvider (first run)', () => {
     [
       'a saved list for the same key',
       { YDC_API_KEY: 'ydc-env' },
-      async () => ({ youcom: await savedEntryFor('ydc-env', ['kimi-k3'], 0) }),
+      async () => ({ youdotcom: await savedEntryFor('ydc-env', ['kimi-k3'], 0) }),
     ],
     [
       'a recent no-access check for the same key',
       { YDC_API_KEY: 'ydc-env' },
-      async () => ({ youcom: await savedEntryFor('ydc-env', [], Date.now() - 30 * 60 * 1000) }),
+      async () => ({ youdotcom: await savedEntryFor('ydc-env', [], Date.now() - 30 * 60 * 1000) }),
     ],
   ])('makes no network call with %s', async (_label, env, savedStore) => {
     const store = await savedStore()
@@ -615,7 +615,7 @@ describe('loadYoucomProvider (first run)', () => {
     Object.assign(process.env, env)
     if (store) writeAgentFile('models-store.json', store)
 
-    await loadYoucomProvider()
+    await loadYouDotComProvider()
 
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -626,9 +626,9 @@ describe('loadYoucomProvider (first run)', () => {
     stubFetch(noCredit())
     process.env.YDC_API_KEY = 'ydc-env'
     const expired = { models: [], checkedAt: Date.now() - 61 * 60 * 1000 }
-    writeAgentFile('models-store.json', { youcom: expired })
+    writeAgentFile('models-store.json', { youdotcom: expired })
 
-    const provider = await loadYoucomProvider()
+    const provider = await loadYouDotComProvider()
     const { context, publications } = refreshContext({ allowNetwork: false, stored: [] })
     context.stored = expired
     await provider.refreshModels?.(context)
@@ -640,11 +640,11 @@ describe('loadYoucomProvider (first run)', () => {
 
   test("restores the same key's saved list without a network call", async () => {
     const saved = await savedEntryFor('ydc-env', ['kimi-k3'], Date.now())
-    writeAgentFile('models-store.json', { youcom: saved })
+    writeAgentFile('models-store.json', { youdotcom: saved })
     const fetch = stubFetch(modelsResponse(['glm-5.3']))
     process.env.YDC_API_KEY = 'ydc-env'
 
-    const provider = await loadYoucomProvider()
+    const provider = await loadYouDotComProvider()
     const { context } = refreshContext({ allowNetwork: false })
     context.stored = saved
     await provider.refreshModels?.(context)
@@ -655,11 +655,11 @@ describe('loadYoucomProvider (first run)', () => {
 
   test("does not restore another key's saved list when its recheck fails", async () => {
     const previous = await savedEntryFor('ydc-old-inference', ['kimi-k3'], Date.now())
-    writeAgentFile('models-store.json', { youcom: previous })
+    writeAgentFile('models-store.json', { youdotcom: previous })
     spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     process.env.YDC_API_KEY = 'ydc-new-key'
 
-    const provider = await loadYoucomProvider()
+    const provider = await loadYouDotComProvider()
     const { context } = refreshContext({ allowNetwork: false })
     context.stored = previous
     await provider.refreshModels?.(context)
@@ -670,28 +670,28 @@ describe('loadYoucomProvider (first run)', () => {
   test.each<[string, SavedStore]>([
     [
       'a no-access check older than an hour',
-      async () => ({ youcom: await savedEntryFor('ydc-env', [], Date.now() - 61 * 60 * 1000) }),
+      async () => ({ youdotcom: await savedEntryFor('ydc-env', [], Date.now() - 61 * 60 * 1000) }),
     ],
     [
       'a no-access check from the future (clock change)',
-      async () => ({ youcom: await savedEntryFor('ydc-env', [], Date.now() + 60_000) }),
+      async () => ({ youdotcom: await savedEntryFor('ydc-env', [], Date.now() + 60_000) }),
     ],
-    ['an empty entry with no timestamp', async () => ({ youcom: { models: [] } })],
+    ['an empty entry with no timestamp', async () => ({ youdotcom: { models: [] } })],
     [
       'a recent no-access check for a different key',
-      async () => ({ youcom: await savedEntryFor('ydc-old-search-only', [], Date.now() - 60_000) }),
+      async () => ({ youdotcom: await savedEntryFor('ydc-old-search-only', [], Date.now() - 60_000) }),
     ],
     [
       'a recent no-access check saved before keys were recorded',
-      async () => ({ youcom: { models: [], checkedAt: Date.now() } }),
+      async () => ({ youdotcom: { models: [], checkedAt: Date.now() } }),
     ],
     [
       'a saved list from before keys were recorded',
-      async () => ({ youcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0 } }),
+      async () => ({ youdotcom: { models: [{ id: 'kimi-k3' }], checkedAt: 0 } }),
     ],
     [
       'a saved list for a different key',
-      async () => ({ youcom: await savedEntryFor('ydc-old-inference', ['kimi-k3'], Date.now()) }),
+      async () => ({ youdotcom: await savedEntryFor('ydc-old-inference', ['kimi-k3'], Date.now()) }),
     ],
   ])('checks again with %s', async (_label, savedStore) => {
     const store = await savedStore()
@@ -699,7 +699,7 @@ describe('loadYoucomProvider (first run)', () => {
     process.env.YDC_API_KEY = 'ydc-env'
     writeAgentFile('models-store.json', store)
 
-    expect((await loadYoucomProvider()).getModels().map((model) => model.id)).toEqual(['kimi-k3'])
+    expect((await loadYouDotComProvider()).getModels().map((model) => model.id)).toEqual(['kimi-k3'])
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 })
@@ -709,7 +709,7 @@ describe('attribution', () => {
     const fetch = stubFetch(Response.json({ error: { message: 'rejected' } }, { status: 401 }))
     const model = SNAPSHOT_MODELS[0]
     if (!model) throw new Error('empty snapshot')
-    await youcomProvider()
+    await youdotcomProvider()
       .streamSimple(model, normalizeContext({ messages: [{ role: 'user', content: 'test', timestamp: 0 }] }), {
         apiKey: 'ydc-test',
         headers,

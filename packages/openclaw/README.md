@@ -30,12 +30,12 @@ openclaw plugins install npm:@youdotcom-oss/openclaw
   `you-discover`
 - Setup metadata for the You.com provider and `YDC_API_KEY`
 - MCP servers for search, contents, research, finance, and discovery
-- A `youcom` web search provider that backs OpenClaw's native `web_search`
+- A `youdotcom` web search provider that backs OpenClaw's native `web_search`
   tool, so "search the web" returns You.com results with citable URLs
 
 ## Web search provider
 
-The plugin registers You.com as a web search provider named `youcom` and keeps
+The plugin registers You.com as a web search provider named `youdotcom` and keeps
 the host's `web_search` tool rather than removing it, matching how the
 `@youdotcom-oss/dsh-plugin` package backs DeepSeek Harness's native search.
 Registering the provider does not change search on its own — select it:
@@ -45,7 +45,7 @@ Registering the provider does not change search on its own — select it:
   "tools": {
     "web": {
       "search": {
-        "provider": "youcom"
+        "provider": "youdotcom"
       }
     }
   }
@@ -68,7 +68,7 @@ licensed knowledge.
 
 - Keyless You.com search is available through the free endpoint; the
   `you-web` skill's free-endpoint reference covers it.
-- Authenticated You.com MCP tools and the `youcom` web search provider require
+- Authenticated You.com MCP tools and the `youdotcom` web search provider require
   `YDC_API_KEY`.
 
 ## Test
