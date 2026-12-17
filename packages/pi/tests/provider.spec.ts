@@ -130,12 +130,10 @@ afterEach(() => {
 })
 
 describe('SNAPSHOT_MODELS', () => {
-  test('only Muse Ember 1.1 has zero pricing, and each model has a unique id and valid output limit', () => {
+  test('no model has zero pricing, and each model has a unique id and valid output limit', () => {
     const ids = SNAPSHOT_MODELS.map((model) => model.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(SNAPSHOT_MODELS.filter(({ cost }) => !cost.input || !cost.output)).toMatchObject([
-      { id: 'muse-ember-1.1', cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
-    ])
+    expect(SNAPSHOT_MODELS.filter(({ cost }) => !cost.input || !cost.output)).toEqual([])
     for (const model of SNAPSHOT_MODELS) {
       expect(model.cost.input).toBeGreaterThanOrEqual(0)
       expect(model.cost.output).toBeGreaterThanOrEqual(0)
