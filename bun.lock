@@ -16,7 +16,7 @@
     },
     "packages/dsh-plugin": {
       "name": "@youdotcom-oss/dsh-plugin",
-      "version": "0.4.0",
+      "version": "0.7.0",
       "dependencies": {
         "@deepseek-ai/schemastery": "^3.18.4",
       },
@@ -40,14 +40,14 @@
     },
     "packages/openclaw": {
       "name": "@youdotcom-oss/openclaw",
-      "version": "1.9.0",
+      "version": "1.11.0",
       "peerDependencies": {
         "openclaw": ">=2026.9.7",
       },
     },
     "packages/opencode": {
       "name": "@youdotcom-oss/opencode",
-      "version": "2.2.0",
+      "version": "2.4.0",
       "devDependencies": {
         "@opencode/plugin": "^2.0.27",
       },
@@ -57,7 +57,7 @@
     },
     "packages/pi": {
       "name": "@youdotcom-oss/pi",
-      "version": "0.9.0",
+      "version": "0.11.0",
       "devDependencies": {
         "@earendil-works/pi-ai": "^1.7.0",
         "@earendil-works/pi-coding-agent": "^1.7.0",
@@ -69,7 +69,7 @@
     },
     "packages/strands-agents/typescript": {
       "name": "@youdotcom-oss/strands-agents",
-      "version": "0.3.0",
+      "version": "0.5.0",
       "devDependencies": {
         "@biomejs/biome": "2.5.15",
         "@strands-agents/sdk": "^1.23.0",
