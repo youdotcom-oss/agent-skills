@@ -1,0 +1,25 @@
+{
+  "name": "youdotcom",
+  "version": "1.0.0",
+  "displayName": "You.com",
+  "description": "Search the web, read public pages and PDFs, and get cited answers without signing in to You.com. Optionally sign in for advanced Search, Extract, and managed Research.",
+  "descriptionZh": "无需登录 You.com，即可搜索网页、读取公开网页和 PDF，并获得附有来源的回答。可按需登录，使用高级搜索、内容提取选项及托管研究服务。",
+  "author": {
+    "name": "You.com",
+    "url": "https://you.com"
+  },
+  "keywords": [
+    "you.com",
+    "agent-skills",
+    "mcp",
+    "web-search",
+    "content-extraction",
+    "pdf",
+    "research",
+    "finance",
+    "citations",
+    "网页搜索",
+    "内容提取",
+    "来源引用"
+  ]
+}
